@@ -3,13 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { API_BASE } from '../ai/apiBase';
 import React, { useState } from 'react';
-import { Baby, BabyState, CareActionRecord, DayLog, JournalEntry, Milestone, Parent, SimulationEvent } from '../types';
+import { Baby, DayLog, JournalEntry, Milestone, SimulationEvent } from '../types';
 import { getDayLog, summarizeDay } from '../simulation/dayLog';
 import { MILESTONE_NOTES } from '../content/copy';
 import { formatDevelopmentalAge, getDevelopmentalAgeDays } from '../simulation/clock';
-import { buildMemorySummary, memoryToSentences } from '../simulation/memory';
 import { buildWeekSummaries } from '../simulation/report';
 import { 
   BookOpen, 
@@ -19,92 +17,46 @@ import {
   Circle, 
   Calendar, 
   MessageSquare, 
-  Send,
-  Loader2
+  Send
 } from 'lucide-react';
 
 interface JournalScreenProps {
   baby: Baby;
-  parents: Parent[];
   milestones: Milestone[];
   journalEntries: JournalEntry[];
   recentEvents: SimulationEvent[];
-  actionRecords: CareActionRecord[];
   dayLogs: DayLog[];
-  babyState?: BabyState;
   simulatedTimeMs: number;
   onAddJournalEntry: (entry: JournalEntry) => void;
 }
 
 export const JournalScreen: React.FC<JournalScreenProps> = ({
   baby,
-  parents,
   milestones,
   journalEntries,
   recentEvents,
-  actionRecords,
   dayLogs,
-  babyState,
   simulatedTimeMs,
   onAddJournalEntry
 }) => {
   const [activeTab, setActiveTab] = useState<'journal' | 'milestones' | 'weeks'>('journal');
   const weeks = buildWeekSummaries(dayLogs, recentEvents, milestones, baby);
-  const [isGeneratingAI, setIsGeneratingAI] = useState<boolean>(false);
   const [parentNote, setParentNote] = useState<string>('');
 
   // "Day N" = real days of caring; developmental age is shown separately
   const ageDays = Math.max(0, Math.floor((simulatedTimeMs - baby.birthTimestamp) / (24 * 60 * 60 * 1000)));
   const devAgeDays = getDevelopmentalAgeDays(baby);
 
-  const handleGenerateReflection = async () => {
-    setIsGeneratingAI(true);
+  const handleGenerateReflection = () => {
     const todayLog = getDayLog(dayLogs, ageDays);
     const stats = summarizeDay(todayLog);
     const dayStart = baby.birthTimestamp + ageDays * 86400000;
     const dayEnd = dayStart + 86400000;
-    // Structured, truthful day log for the AI — it may only narrate what is in here.
-    const todaysEvents = recentEvents
-      .filter(e => e.timestamp >= dayStart && e.timestamp < dayEnd)
-      .map(e => ({ time: new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: e.type, title: e.title, resolved: e.resolved }));
-    const todaysActions = actionRecords
-      .filter(a => a.timestamp >= dayStart && a.timestamp < dayEnd)
-      .map(a => ({ time: new Date(a.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), action: a.actionType, by: a.source === 'autopilot' ? 'autopilot' : (parents.find(p => p.id === a.performedByParentId)?.name || 'parent'), result: a.effectiveness }));
     const milestonesToday = milestones.filter(m => m.unlocked && m.unlockedAtTimestamp && m.unlockedAtTimestamp >= dayStart && m.unlockedAtTimestamp < dayEnd).map(m => m.title);
 
-    let reflection = '';
-    let insight = '';
-    try {
-      const response = await fetch(`${API_BASE}/api/gemini/journal-reflection`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          babyName: baby.name,
-          ageDays: devAgeDays,
-          careDay: ageDays + 1,
-          temperament: baby.temperament,
-          caregivers: parents.map(p => p.name),
-          dayStats: stats,
-          events: todaysEvents.slice(0, 40),
-          actions: todaysActions.slice(0, 60),
-          milestonesToday,
-          memory: babyState ? memoryToSentences(baby.name, buildMemorySummary(baby, babyState, parents, actionRecords, recentEvents, dayLogs)) : [],
-          parentNote: parentNote.trim() || undefined
-        })
-      });
-      const data = await response.json();
-      reflection = data.reflection || '';
-      insight = data.milestoneInsight || '';
-    } catch (err) {
-      console.error('Failed to generate journal:', err);
-    }
-
-    // Offline / failure fallback is built ONLY from real counters
-    if (!reflection) {
-      reflection = `Day ${ageDays + 1}: ${stats.feedsCount} feed${stats.feedsCount === 1 ? '' : 's'}, ${stats.diapersCount} nappy change${stats.diapersCount === 1 ? '' : 's'}, about ${stats.sleepHoursTotal} hours of sleep and ${stats.cryingMinutesTotal} minutes of crying so far.` +
+    const reflection = `Day ${ageDays + 1}: ${stats.feedsCount} feed${stats.feedsCount === 1 ? '' : 's'}, ${stats.diapersCount} nappy change${stats.diapersCount === 1 ? '' : 's'}, about ${stats.sleepHoursTotal} hours of sleep and ${stats.cryingMinutesTotal} minutes of crying so far.` +
         (todayLog.nightWakings > 0 ? ` ${todayLog.nightWakings} night waking${todayLog.nightWakings === 1 ? '' : 's'}.` : '') +
         (todayLog.autopilotActions > 0 ? ` ${todayLog.autopilotActions} of the care actions happened while you were away.` : '');
-    }
 
     const newEntry: JournalEntry = {
       id: `journal_${Date.now()}`,
@@ -113,7 +65,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
       title: `Day ${ageDays + 1} • ${formatDevelopmentalAge(devAgeDays)}`,
       summary: `${stats.feedsCount} feeds • ${stats.diapersCount} changes • ${stats.sleepHoursTotal}h sleep • ${stats.cryingMinutesTotal} min crying`,
       reflection,
-      educationalInsight: insight,
+      educationalInsight: '',
       parentNotes: parentNote.trim() || undefined,
       stats,
       milestonesEarned: milestonesToday
@@ -121,7 +73,6 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
 
     onAddJournalEntry(newEntry);
     setParentNote('');
-    setIsGeneratingAI(false);
   };
 
   const unlockedCount = milestones.filter(m => m.unlocked).length;
@@ -183,33 +134,24 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               <h3 className="text-xs font-bold text-teal-200">Day {ageDays + 1} with {baby.name}</h3>
             </div>
             <p className="text-[11px] text-stone-300 leading-relaxed">
-              Writes a short entry from what actually happened today — feeds, changes, sleep, crying and your actions. Nothing is invented.
+              Save an entry from your recorded feeds, changes, sleep, crying and care. Your notes stay on this device in the free release.
             </p>
 
             <textarea
               rows={2}
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}
+              aria-label="Private journal note"
               placeholder="Optional personal notes (e.g. 'Emma smiled during our morning song!')..."
               className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-100 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
             />
 
             <button
               onClick={handleGenerateReflection}
-              disabled={isGeneratingAI}
-              className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-medium text-xs transition-all flex items-center justify-center space-x-2 shadow-md shadow-teal-950/40"
+                className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-medium text-xs transition-all flex items-center justify-center space-x-2 shadow-md shadow-teal-950/40"
             >
-              {isGeneratingAI ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Writing...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Write today's entry</span>
-                </>
-              )}
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Write today's entry</span>
             </button>
           </div>
 

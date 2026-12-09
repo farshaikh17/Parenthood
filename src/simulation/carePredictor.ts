@@ -6,7 +6,7 @@
 import { Baby, BabyState, Parent, SimulationSettings } from '../types';
 import { SimulationEngine, isNighttimeHour } from './engine';
 import { INITIAL_MILESTONES } from './initialData';
-import { ScheduledAlert } from '../notifications/pushClient';
+import type { ScheduledAlert } from '../types';
 
 /**
  * CHILD UPDATES — what the phone should say while the app is closed, so the baby is

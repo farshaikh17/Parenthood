@@ -7,7 +7,6 @@ import React, { useMemo, useState } from 'react';
 import { Baby, BabyState, CareActionRecord, DayLog, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
 import { buildJourneyReport } from '../simulation/report';
 import { buildFactualStory } from '../simulation/story';
-import { API_BASE } from '../ai/apiBase';
 import { Award, BookOpen, Heart, Moon, RotateCcw, Sparkles, TrendingUp, Milk, ArrowLeft } from 'lucide-react';
 
 interface Props {
@@ -25,8 +24,7 @@ interface Props {
 
 /**
  * M10 — "Six months together". Everything on this screen comes from the journey report,
- * which is computed from records; the optional AI retelling is given those same facts
- * and nothing else. No grades, no verdicts.
+ * which is computed only from local records. No grades, no verdicts.
  */
 export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones, onKeepGoing, onStartAgain }) => {
   const report = useMemo(
@@ -34,25 +32,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
     [baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones]
   );
   const factualStory = useMemo(() => buildFactualStory(report), [report]);
-  const [story, setStory] = useState<string[] | null>(null);
-  const [storyBusy, setStoryBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-
-  const tellAsStory = async () => {
-    setStoryBusy(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/gemini/journey-story`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ report })
-      });
-      const data = await res.json();
-      if (Array.isArray(data.paragraphs) && data.paragraphs.length) setStory(data.paragraphs);
-      else setStory(factualStory);
-    } catch {
-      setStory(factualStory);
-    } finally { setStoryBusy(false); }
-  };
 
   const stat = (icon: React.ReactNode, label: string, value: string) => (
     <div className="p-3 rounded-2xl bg-stone-800/40 border border-stone-700/60">
@@ -87,16 +67,10 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
             <BookOpen className="w-4 h-4 text-teal-400" />
             <span>The story of {baby.name}'s first six months</span>
           </div>
-          {!story && (
-            <button onClick={tellAsStory} disabled={storyBusy} className="px-2.5 py-1 rounded-lg text-[10px] font-semibold border bg-stone-900 border-stone-600 text-stone-200 disabled:opacity-40">
-              {storyBusy ? 'Writing…' : 'Retell warmly (AI)'}
-            </button>
-          )}
         </div>
-        {(story || factualStory).map((para, i) => (
+        {factualStory.map((para, i) => (
           <p key={i} className="text-xs text-stone-300 leading-relaxed">{para}</p>
         ))}
-        {story && <p className="text-[10px] text-stone-500">Retold by AI from the recorded facts only. The plain version is always available after a restart.</p>}
       </div>
 
       {/* Strengths / challenges / patterns */}

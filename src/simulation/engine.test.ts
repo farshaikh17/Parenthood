@@ -3,11 +3,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { SimulationEngine, getDevelopmentalStage } from './engine';
 import { Parent, SimulationEvent } from '../types';
 import { INITIAL_MILESTONES } from './initialData';
 import { createMockBaby, createMockState, createMockParents, createMockSettings, createMockUserProfile } from './testUtils';
+
+// Production keeps its variation. Regression tests use a repeatable sequence.
+beforeEach(() => {
+  let seed = 12345;
+  vi.spyOn(Math, 'random').mockImplementation(() => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  });
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('SimulationEngine', () => {
   describe('SimulationEngine.tick()', () => {
@@ -187,9 +197,15 @@ describe('SimulationEngine', () => {
       expect(hungryResult.record.effectiveness).toBe('ineffective');
       expect(hungryResult.nextState.isSleeping).toBe(false);
 
+      vi.mocked(Math.random).mockReturnValue(0.99);
       const readyResult = SimulationEngine.applyAction('put_to_sleep', baby, readyState, parents, 'parent_1', settings);
       expect(readyResult.record.effectiveness).toBe('excellent');
       expect(readyResult.nextState.isSleeping).toBe(true);
+
+      vi.mocked(Math.random).mockReturnValue(0.01);
+      const startled = SimulationEngine.applyAction('put_to_sleep', baby, readyState, parents, 'parent_1', settings);
+      expect(startled.record.effectiveness).toBe('ineffective');
+      expect(startled.nextState.isSleeping).toBe(false);
     });
 
     it('parent_break relieves active parent stress and boosts energy', () => {

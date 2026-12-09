@@ -6,7 +6,7 @@
 import { Baby, BabyState, Parent, SimulationSettings } from '../types';
 import { SimulationEngine, isNighttimeHour } from './engine';
 import { INITIAL_MILESTONES } from './initialData';
-import { ScheduledAlert } from '../notifications/pushClient';
+import type { ScheduledAlert } from '../types';
 
 /**
  * Predicts tonight's wakings by running the engine forward from now (nobody caring
