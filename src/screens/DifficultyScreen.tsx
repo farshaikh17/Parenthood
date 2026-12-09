@@ -23,6 +23,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
         <div className="flex items-center space-x-3">
           <button
             type="button"
+            aria-label="Back"
             onClick={onBack}
             className="p-1.5 rounded-full text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors"
           >
@@ -35,11 +36,12 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
         </div>
 
         {/* Difficulty Selector */}
-        <div className="space-y-3">
-          <label className="text-xs font-semibold text-stone-300 block">Difficulty</label>
+        <div className="space-y-3" role="group" aria-labelledby="difficulty-title">
+          <p id="difficulty-title" className="text-xs font-semibold text-stone-300 block">Difficulty</p>
           
           <button
             type="button"
+            aria-pressed={difficulty === 'realistic'}
             onClick={() => setDifficulty('realistic')}
             className={`w-full p-4 rounded-2xl border text-left transition-all relative ${
               difficulty === 'realistic'
@@ -66,6 +68,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
 
           <button
             type="button"
+            aria-pressed={difficulty === 'hardcore'}
             onClick={() => setDifficulty('hardcore')}
             className={`w-full p-4 rounded-2xl border text-left transition-all relative ${
               difficulty === 'hardcore'
@@ -96,20 +99,21 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
           <div className="flex items-start justify-between">
             <div className="flex items-center space-x-2">
               <Bell className="w-4 h-4 text-indigo-400 shrink-0" />
-              <span className="text-xs font-bold text-indigo-200">Night mode</span>
+              <label htmlFor="nighttime-toggle" className="text-xs font-bold text-indigo-200">Night mode</label>
             </div>
             <input
               type="checkbox"
               id="nighttime-toggle"
+              aria-describedby="nighttime-detail nighttime-limits"
               checked={nighttimeAlerts}
               onChange={(e) => setNighttimeAlerts(e.target.checked)}
               className="accent-indigo-500 w-4 h-4 rounded cursor-pointer"
             />
           </div>
-          <p className="text-[11px] text-stone-300 leading-relaxed">
+          <p id="nighttime-detail" className="text-[11px] text-stone-300 leading-relaxed">
             Care runs in real time, so night is your real night. When on, the baby can wake between 10 PM and 7 AM and need you. Later versions may send real notifications during your night — only if you allow it. You can change this any time in Settings.
           </p>
-          <p className="text-[10px] text-stone-400 italic">
+          <p id="nighttime-limits" className="text-[10px] text-stone-400 italic">
             Right now, night wakings happen inside the app only. Nothing will buzz your phone while the app is closed.
           </p>
         </div>
@@ -118,9 +122,9 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
         <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-3">
           <div className="flex items-center space-x-2">
             <Ruler className="w-4 h-4 text-teal-400 shrink-0" />
-            <span className="text-xs font-bold text-stone-200">Measurement units</span>
+            <span id="unit-title" className="text-xs font-bold text-stone-200">Measurement units</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="unit-title">
             {([
               { v: 'imperial', label: 'Imperial', desc: 'lb / oz, inches, fl oz' },
               { v: 'metric', label: 'Metric', desc: 'kg / g, cm, ml' }
@@ -128,6 +132,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
               <button
                 key={u.v}
                 type="button"
+                aria-pressed={unitSystem === u.v}
                 onClick={() => setUnitSystem(u.v)}
                 className={`p-3 rounded-xl border text-left transition-all ${
                   unitSystem === u.v ? 'bg-teal-950 border-teal-500 text-teal-100' : 'bg-stone-900 border-stone-700 text-stone-400'

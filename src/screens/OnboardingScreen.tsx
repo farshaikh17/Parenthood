@@ -43,6 +43,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNext, onBa
         {/* Top Header */}
         <div className="flex items-center space-x-3">
           <button
+            aria-label="Back"
             onClick={onBack}
             className="p-1.5 rounded-full text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors"
           >
@@ -55,13 +56,14 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNext, onBa
         </div>
 
         {/* Section 1: Household Structure */}
-        <div className="space-y-3">
-          <label className="text-xs font-semibold text-stone-300 block">
+        <div className="space-y-3" role="group" aria-labelledby="household-title">
+          <p id="household-title" className="text-xs font-semibold text-stone-300 block">
             Caregiving Household Setup
-          </label>
+          </p>
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
+              aria-pressed={householdType === 'two_parent'}
               onClick={() => setHouseholdType('two_parent')}
               className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between space-y-2 ${
                 householdType === 'two_parent'
@@ -80,6 +82,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNext, onBa
 
             <button
               type="button"
+              aria-pressed={householdType === 'single'}
               onClick={() => setHouseholdType('single')}
               className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between space-y-2 ${
                 householdType === 'single'
@@ -99,10 +102,10 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNext, onBa
         </div>
 
         {/* Section 2: Motivation */}
-        <div className="space-y-3">
-          <label className="text-xs font-semibold text-stone-300 block">
+        <div className="space-y-3" role="group" aria-labelledby="motivation-title">
+          <p id="motivation-title" className="text-xs font-semibold text-stone-300 block">
             What brings you to Parenthood?
-          </label>
+          </p>
           <div className="space-y-2">
             {motivations.map((m) => {
               const isSelected = motivation === m.id;
@@ -111,6 +114,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onNext, onBa
                 <button
                   key={m.id}
                   type="button"
+                  aria-pressed={motivation === m.id}
                   onClick={() => setMotivation(m.id)}
                   className={`w-full p-3.5 rounded-2xl border text-left transition-all flex items-start space-x-3 ${
                     isSelected

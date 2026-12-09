@@ -74,12 +74,32 @@ export function getDefaultSettings(): SimulationSettings {
   };
 }
 
+/** Developer-only clock controls may not carry over into the normal journey. */
+export function normalizeSimulationTiming(settings: SimulationSettings): SimulationSettings {
+  if (!settings.developerMode) return { ...settings, timeSpeed: 1, isPaused: false };
+  return {
+    ...settings,
+    timeSpeed: [1, 60, 300].includes(settings.timeSpeed) ? settings.timeSpeed : 1,
+    isPaused: settings.isPaused === true,
+  };
+}
+
 /** Fills in fields added after a user's data was first saved. */
 function migrateSettings(raw: any): SimulationSettings {
-  const merged = { ...getDefaultSettings(), ...(raw || {}) } as SimulationSettings;
-  // Saves from before M2 ran at 60x by default; production is real time unless developer mode is on.
-  if (raw && raw.compressionSchedule === undefined && !merged.developerMode) merged.timeSpeed = 1;
-  return merged;
+  const defaults = getDefaultSettings();
+  const merged = { ...defaults, ...(raw || {}) } as SimulationSettings;
+  if (!Number.isFinite(merged.simulatedTimeMs)) merged.simulatedTimeMs = defaults.simulatedTimeMs;
+  if (!Number.isFinite(merged.lastRealTimestampMs)) merged.lastRealTimestampMs = defaults.lastRealTimestampMs;
+  const cap = merged.awayCatchupMaxSimHours;
+  if (!Number.isFinite(cap) || cap <= 0 || cap > defaults.awayCatchupMaxSimHours) {
+    merged.awayCatchupMaxSimHours = defaults.awayCatchupMaxSimHours;
+  }
+  const schedule = merged.compressionSchedule;
+  if (!Array.isArray(schedule) || schedule.length === 0 || schedule.length > 20 || !schedule.every((stage, i) =>
+    stage && Number.isFinite(stage.untilAgeDays) && stage.untilAgeDays > (i === 0 ? 0 : schedule[i - 1].untilAgeDays)
+    && Number.isFinite(stage.devDaysPerRealDay) && stage.devDaysPerRealDay > 0
+  )) merged.compressionSchedule = defaults.compressionSchedule;
+  return normalizeSimulationTiming(merged);
 }
 
 /** Older saves stored imperial units and a fake temperature field. Convert once on load. */
@@ -123,50 +143,39 @@ function migrateRecords<T extends { source?: any }>(list: any[]): T[] {
   return (list || []).map((r: any) => ({ source: 'user', ...r }));
 }
 
-export function loadSavedAppData(): AppSavedData {
+/** A damaged optional record must not turn a valid journey into a fresh start. */
+function readStored<T>(key: string, fallback: T, validate: (value: unknown) => boolean): T {
   try {
-    const profileJson = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
-    const babyJson = localStorage.getItem(STORAGE_KEYS.BABY);
-    const stateJson = localStorage.getItem(STORAGE_KEYS.BABY_STATE);
-    const parentsJson = localStorage.getItem(STORAGE_KEYS.PARENTS);
-    const settingsJson = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    const actionsJson = localStorage.getItem(STORAGE_KEYS.ACTIONS);
-    const eventsJson = localStorage.getItem(STORAGE_KEYS.EVENTS);
-    const journalJson = localStorage.getItem(STORAGE_KEYS.JOURNAL);
-    const milestonesJson = localStorage.getItem(STORAGE_KEYS.MILESTONES);
-    const dayLogsJson = localStorage.getItem(STORAGE_KEYS.DAY_LOGS);
-
-    const savedMilestones: Milestone[] = milestonesJson ? JSON.parse(milestonesJson) : [];
-    // Merge in any milestones added since the save (keeps unlocked state of existing ones)
-    const milestones = INITIAL_MILESTONES.map(m => savedMilestones.find(s => s.id === m.id) || m);
-
-    return {
-      userProfile: profileJson ? JSON.parse(profileJson) : null,
-      baby: migrateBaby(babyJson ? JSON.parse(babyJson) : null),
-      babyState: migrateBabyState(stateJson ? JSON.parse(stateJson) : null),
-      parents: parentsJson ? JSON.parse(parentsJson) : [],
-      settings: migrateSettings(settingsJson ? JSON.parse(settingsJson) : null),
-      actionRecords: migrateRecords<CareActionRecord>(actionsJson ? JSON.parse(actionsJson) : []),
-      events: migrateRecords<SimulationEvent>(eventsJson ? JSON.parse(eventsJson) : []),
-      journalEntries: journalJson ? JSON.parse(journalJson) : [],
-      milestones,
-      dayLogs: dayLogsJson ? JSON.parse(dayLogsJson) : [],
-    };
-  } catch (error) {
-    console.error('Failed to load saved Parenthood data:', error);
-    return {
-      userProfile: null,
-      baby: null,
-      babyState: null,
-      parents: [],
-      settings: getDefaultSettings(),
-      actionRecords: [],
-      events: [],
-      journalEntries: [],
-      milestones: INITIAL_MILESTONES,
-      dayLogs: [],
-    };
+    const json = localStorage.getItem(key);
+    if (json === null) return fallback;
+    const value: unknown = JSON.parse(json);
+    return validate(value) ? value as T : fallback;
+  } catch {
+    // Treat unreadable records (including disabled storage) as absent.
+    return fallback;
   }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const isRecordArray = (value: unknown): value is Record<string, unknown>[] => Array.isArray(value) && value.every(isRecord);
+
+export function loadSavedAppData(): AppSavedData {
+  const savedMilestones = readStored<Milestone[]>(STORAGE_KEYS.MILESTONES, [], isRecordArray);
+  // Merge in any milestones added since the save (keeps unlocked state of existing ones).
+  const milestones = INITIAL_MILESTONES.map(m => savedMilestones.find(s => s.id === m.id) || m);
+
+  return {
+    userProfile: readStored<UserProfile | null>(STORAGE_KEYS.USER_PROFILE, null, isRecord),
+    baby: migrateBaby(readStored(STORAGE_KEYS.BABY, null, value => isRecord(value) && typeof value.id === 'string' && Number.isFinite(value.birthTimestamp))),
+    babyState: migrateBabyState(readStored(STORAGE_KEYS.BABY_STATE, null, value => isRecord(value) && Number.isFinite(value.hunger) && Number.isFinite(value.sleepiness))),
+    parents: readStored<Parent[]>(STORAGE_KEYS.PARENTS, [], isRecordArray),
+    settings: migrateSettings(readStored(STORAGE_KEYS.SETTINGS, null, isRecord)),
+    actionRecords: migrateRecords<CareActionRecord>(readStored(STORAGE_KEYS.ACTIONS, [], isRecordArray)),
+    events: migrateRecords<SimulationEvent>(readStored(STORAGE_KEYS.EVENTS, [], isRecordArray)),
+    journalEntries: readStored<JournalEntry[]>(STORAGE_KEYS.JOURNAL, [], isRecordArray),
+    milestones,
+    dayLogs: readStored<DayLog[]>(STORAGE_KEYS.DAY_LOGS, [], isRecordArray),
+  };
 }
 
 export function saveAppData(data: Partial<AppSavedData>) {

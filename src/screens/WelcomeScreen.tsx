@@ -76,7 +76,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
           <ArrowRight className="w-4 h-4" />
         </button>
         <p className="text-center text-[10px] text-stone-500">
-          Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.
+          Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
+          <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-300 focus-visible:outline focus-visible:outline-teal-300">
+            Privacy &amp; support
+          </a>
         </p>
       </div>
     </div>

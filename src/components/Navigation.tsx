@@ -106,7 +106,7 @@ export const BottomNavigationBar: React.FC<NavigationProps> = ({
   ];
 
   return (
-    <nav className="sticky bottom-0 z-20 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 px-2 py-2">
+    <nav aria-label="Parenthood screens" className="sticky bottom-0 z-20 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 px-2 py-2">
       <div className="flex items-center justify-around max-w-lg mx-auto">
         {navItems.map((item) => {
           const isActive = currentScreen === item.screen;
@@ -116,8 +116,9 @@ export const BottomNavigationBar: React.FC<NavigationProps> = ({
           return (
             <button
               key={item.screen}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onNavigate(item.screen)}
-              className={`flex flex-col items-center justify-center py-1 px-2.5 rounded-2xl transition-all relative ${
+              className={`flex flex-col items-center justify-center min-h-11 min-w-11 py-1 px-2 rounded-2xl transition-all relative ${
                 isActive 
                   ? 'text-teal-400 font-medium' 
                   : 'text-stone-400 hover:text-stone-200'

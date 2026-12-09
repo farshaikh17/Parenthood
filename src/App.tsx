@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   AppScreen, 
   Baby, 
@@ -32,7 +32,8 @@ import {
   loadSavedAppData, 
   saveAppData, 
   resetAppStorage, 
-  getDefaultSettings 
+  getDefaultSettings,
+  normalizeSimulationTiming
 } from './simulation/storage';
 import { INITIAL_MILESTONES } from './simulation/initialData';
 import { soundFx } from './utils/audio';
@@ -90,7 +91,7 @@ function getInitialDataWithCatchup() {
 
 export default function App() {
   // Load local persistent storage data with continuity catch-up
-  const initialData = useRef(getInitialDataWithCatchup()).current;
+  const [initialData] = useState(getInitialDataWithCatchup);
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(initialData.userProfile);
   const [baby, setBaby] = useState<Baby | null>(initialData.baby);
@@ -133,10 +134,7 @@ export default function App() {
       baby,
       babyState,
       parents,
-      settings: {
-        ...settings,
-        lastRealTimestampMs: Date.now(),
-      },
+      settings,
       actionRecords,
       events,
       journalEntries,
@@ -150,7 +148,25 @@ export default function App() {
     if (!baby || !babyState || settings.isPaused) return;
 
     const interval = setInterval(() => {
-      const deltaSimMs = 1000 * settings.timeSpeed;
+      // A hidden tab is handled by the away policy on return, never by throttled 1-second ticks.
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      const elapsedMs = now - (settings.lastRealTimestampMs ?? now - 1000);
+      if (elapsedMs < 0) {
+        // Do not run the simulation backwards or wait hours for the wall clock to recover.
+        setSettings(prev => ({ ...prev, lastRealTimestampMs: now }));
+        return;
+      }
+      if (elapsedMs === 0) return;
+      if (elapsedMs >= 3000) {
+        const result = runAwayCatchup(
+          { baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs },
+          now
+        );
+        applyCatchup(result);
+        return;
+      }
+      const deltaSimMs = elapsedMs * settings.timeSpeed;
       const activeParentId = userProfile?.activeParentId || parents[0]?.id || 'parent_primary';
 
       const result = SimulationEngine.tick(
@@ -173,7 +189,7 @@ export default function App() {
       setSettings(prev => ({ 
         ...prev, 
         simulatedTimeMs: prev.simulatedTimeMs + deltaSimMs,
-        lastRealTimestampMs: Date.now(),
+        lastRealTimestampMs: now,
       }));
 
       if (result.newEvents.length > 0) {
@@ -191,7 +207,7 @@ export default function App() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [baby, babyState, parents, settings, events, milestones, userProfile]);
+  }, [baby, babyState, parents, settings, events, actionRecords, milestones, dayLogs, userProfile]);
 
   // At the end of every care day, write a factual journal entry automatically (no AI, no invention)
   useEffect(() => {
@@ -203,6 +219,19 @@ export default function App() {
     setJournalEntries(prev => [...entries.reverse(), ...prev]);
   }, [baby, settings.simulatedTimeMs, dayLogs, journalEntries, milestones, events]);
 
+  function applyCatchup(result: ReturnType<typeof runAwayCatchup>) {
+    if (result.processedSimMs > 0) {
+      setBaby(result.baby);
+      setBabyState(result.babyState);
+      setParents(result.parents);
+      setSettings(result.settings);
+      setEvents(result.events);
+      setActionRecords(result.actionRecords);
+      setMilestones(result.milestones);
+      setDayLogs(result.dayLogs);
+    }
+  }
+
   // When the tab is hidden and shown again, run the away policy so a long background pause behaves like closing the app
   useEffect(() => {
     const onVisible = () => {
@@ -213,20 +242,22 @@ export default function App() {
         { baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs },
         now
       );
-      if (result.processedSimMs > 0) {
-        setBaby(result.baby);
-        setBabyState(result.babyState);
-        setParents(result.parents);
-        setSettings(result.settings);
-        setEvents(result.events);
-        setActionRecords(result.actionRecords);
-        setMilestones(result.milestones);
-        setDayLogs(result.dayLogs);
-      }
+      applyCatchup(result);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs]);
+
+  const updateSettings = (newSettings: Partial<SimulationSettings>) => {
+    setSettings(prev => {
+      const next = normalizeSimulationTiming({ ...prev, ...newSettings });
+      if (next.isPaused !== prev.isPaused || next.timeSpeed !== prev.timeSpeed) {
+        // Time spent paused must never be counted on resume.
+        next.lastRealTimestampMs = Date.now();
+      }
+      return next;
+    });
+  };
 
   // Calculate score report
   const scoreReport: ScoreReport = babyState && userProfile ? SimulationEngine.calculateScore(
@@ -399,7 +430,7 @@ export default function App() {
           ageDays={ageDays}
           careDay={careDay}
           settings={settings}
-          onUpdateSettings={(newSettings) => setSettings(prev => ({ ...prev, ...newSettings }))}
+          onUpdateSettings={updateSettings}
         />
       )}
 
@@ -519,7 +550,7 @@ export default function App() {
         {currentScreen === 'settings' && (
           <SettingsScreen
             settings={settings}
-            onUpdateSettings={(newSettings) => setSettings(prev => ({ ...prev, ...newSettings }))}
+            onUpdateSettings={updateSettings}
             onResetSimulation={handleResetSimulation}
           />
         )}
@@ -542,7 +573,7 @@ export default function App() {
           onNavigate={(screen) => setCurrentScreen(screen)}
           unreadEventsCount={unreadEventsCount}
           settings={settings}
-          onUpdateSettings={(newSettings) => setSettings(prev => ({ ...prev, ...newSettings }))}
+          onUpdateSettings={updateSettings}
         />
       )}
 

@@ -83,3 +83,14 @@ test('release metadata installs in the same path and has local icons, no externa
   const js=await readFile(new URL(jsPath,dist),'utf8');
   assert.ok(!js.includes('cloud-config-should-never-ship.example'));
 });
+
+test('privacy and support are public static content and available offline under a repository subpath', async () => {
+  assert.match(html, /Content-Security-Policy/i);
+  const h = harness();
+  await h.lifecycle('install');
+  const response = await h.respond('privacy.html', 'navigate');
+  const notice = await response.text();
+  assert.match(notice, /Privacy and support/);
+  assert.match(notice, /does not describe any future Android package/);
+  assert.equal(h.actions.network, 0);
+});

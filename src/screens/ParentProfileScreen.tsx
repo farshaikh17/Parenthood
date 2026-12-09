@@ -68,6 +68,7 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
         <div className="flex items-center space-x-3">
           <button
             type="button"
+            aria-label="Back"
             onClick={onBack}
             className="p-1.5 rounded-full text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors"
           >
@@ -87,8 +88,9 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
           </div>
 
           <div>
-            <label className="text-xs text-stone-300 block mb-1">Your Name</label>
+            <label htmlFor="parent-name" className="text-xs text-stone-300 block mb-1">Your Name</label>
             <input
+              id="parent-name"
               type="text"
               required
               value={primaryName}
@@ -99,8 +101,9 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
           </div>
 
           <div>
-            <label className="text-xs text-stone-300 block mb-1">Current Work / Leave Schedule</label>
+            <label htmlFor="parent-work" className="text-xs text-stone-300 block mb-1">Current Work / Leave Schedule</label>
             <select
+              id="parent-work"
               value={primaryWork}
               onChange={(e) => setPrimaryWork(e.target.value as any)}
               className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
@@ -122,8 +125,9 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
             </div>
 
             <div>
-              <label className="text-xs text-stone-300 block mb-1">Partner's Name</label>
+              <label htmlFor="partner-name" className="text-xs text-stone-300 block mb-1">Partner's Name</label>
               <input
+                id="partner-name"
                 type="text"
                 required
                 value={partnerName}
@@ -134,8 +138,9 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
             </div>
 
             <div>
-              <label className="text-xs text-stone-300 block mb-1">Partner Work Schedule</label>
+              <label htmlFor="partner-work" className="text-xs text-stone-300 block mb-1">Partner Work Schedule</label>
               <select
+                id="partner-work"
                 value={partnerWork}
                 onChange={(e) => setPartnerWork(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 text-xs focus:outline-none focus:ring-1 focus:ring-amber-500"
