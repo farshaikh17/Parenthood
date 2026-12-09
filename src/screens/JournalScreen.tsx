@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { API_BASE } from '../ai/apiBase';
+import { API_BASE, aiEnabled } from '../ai/apiBase';
 import React, { useState } from 'react';
 import { Baby, BabyState, CareActionRecord, DayLog, JournalEntry, Milestone, Parent, SimulationEvent } from '../types';
 import { getDayLog, summarizeDay } from '../simulation/dayLog';
@@ -74,7 +74,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
 
     let reflection = '';
     let insight = '';
-    try {
+    if (aiEnabled) try {
       const response = await fetch(`${API_BASE}/api/gemini/journal-reflection`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -92,6 +92,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
           parentNote: parentNote.trim() || undefined
         })
       });
+      if (!response.ok) throw new Error('Journal service unavailable');
       const data = await response.json();
       reflection = data.reflection || '';
       insight = data.milestoneInsight || '';
@@ -183,13 +184,14 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               <h3 className="text-xs font-bold text-teal-200">Day {ageDays + 1} with {baby.name}</h3>
             </div>
             <p className="text-[11px] text-stone-300 leading-relaxed">
-              Writes a short entry from what actually happened today — feeds, changes, sleep, crying and your actions. Nothing is invented.
+              Save an entry from your recorded feeds, changes, sleep, crying and care. Your notes stay on this device in the free release.
             </p>
 
             <textarea
               rows={2}
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}
+              aria-label="Private journal note"
               placeholder="Optional personal notes (e.g. 'Emma smiled during our morning song!')..."
               className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-100 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
             />

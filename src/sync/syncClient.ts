@@ -1,3 +1,5 @@
+import { experimentalCloud } from '../cloudFeatures';
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -10,7 +12,9 @@ import { SyncSnapshot } from './protocol';
  * best-effort: the app must keep working with no server at all.
  */
 
-const WORKER_URL: string | undefined = (import.meta as any).env?.VITE_WORKER_URL || (import.meta as any).env?.VITE_PUSH_WORKER_URL;
+const WORKER_URL: string | undefined = experimentalCloud
+  ? import.meta.env.VITE_WORKER_URL || import.meta.env.VITE_PUSH_WORKER_URL
+  : undefined;
 
 export function isSyncConfigured(): boolean {
   return !!WORKER_URL;

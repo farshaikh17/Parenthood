@@ -38,7 +38,7 @@ import { INITIAL_MILESTONES } from './simulation/initialData';
 import { soundFx } from './utils/audio';
 import { NightAlert } from './components/NightAlert';
 import { predictCareAlerts } from './simulation/carePredictor';
-import { scheduleAlerts, showLocalNightNotification } from './notifications/pushClient';
+import { scheduleAlerts, showLocalNightNotification, isConfigured as pushConfigured } from './notifications/pushClient';
 import { ensurePersonality } from './simulation/personality';
 import { useHouseholdSync, RemoteApplyInfo } from './sync/useHouseholdSync';
 import { makeId } from './simulation/engine';
@@ -373,7 +373,7 @@ export default function App() {
     setBabyState(initialBabyState);
     setUserProfile(prev => prev ? { ...prev, onboardingCompleted: true } : null);
     setSettings(prev => ({ ...prev, simulatedTimeMs: Date.now(), lastRealTimestampMs: Date.now(), isPaused: false }));
-    setCurrentScreen('notification_permission');
+    setCurrentScreen(pushConfigured() ? 'notification_permission' : 'dashboard');
     soundFx.playSuccessChime();
   };
 

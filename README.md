@@ -4,6 +4,12 @@
 
 > Product concept, requirements, system design, testing direction, and implementation were developed with an AI-assisted development workflow.
 
+## Start the free release
+
+Install with `bun install --frozen-lockfile`, then run `npm run build:free` and `npm run preview`. No login, database, paid API or service keys are required. The browser keeps the simulation and journal on this device. After the first online visit finishes setting up offline access, the app can reopen without internet. See [deploy and release checks](DEPLOY.md).
+
+Two-device sharing, closed-app alerts, and AI narration are experimental source code, not features of this free build.
+
 ## Why I built this
 
 Most information about parenthood explains what having a baby is like. I wanted to explore a different question:

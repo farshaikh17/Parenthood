@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { Baby, BabyState, CareActionRecord, DayLog, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
 import { buildJourneyReport } from '../simulation/report';
 import { buildFactualStory } from '../simulation/story';
-import { API_BASE } from '../ai/apiBase';
+import { API_BASE, aiEnabled } from '../ai/apiBase';
 import { Award, BookOpen, Heart, Moon, RotateCcw, Sparkles, TrendingUp, Milk, ArrowLeft } from 'lucide-react';
 
 interface Props {
@@ -39,6 +39,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
   const [confirmReset, setConfirmReset] = useState(false);
 
   const tellAsStory = async () => {
+    if (!aiEnabled) return;
     setStoryBusy(true);
     try {
       const res = await fetch(`${API_BASE}/api/gemini/journey-story`, {
@@ -87,7 +88,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
             <BookOpen className="w-4 h-4 text-teal-400" />
             <span>The story of {baby.name}'s first six months</span>
           </div>
-          {!story && (
+          {aiEnabled && !story && (
             <button onClick={tellAsStory} disabled={storyBusy} className="px-2.5 py-1 rounded-lg text-[10px] font-semibold border bg-stone-900 border-stone-600 text-stone-200 disabled:opacity-40">
               {storyBusy ? 'Writing…' : 'Retell warmly (AI)'}
             </button>

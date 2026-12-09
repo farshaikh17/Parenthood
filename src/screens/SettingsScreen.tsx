@@ -73,7 +73,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const pushExplanation = (() => {
-    if (!isConfigured()) return 'Alerts while the app is closed need the alert server, which is not connected in this build. Inside the app, night wakings still show as a dark baby-monitor screen with crying.';
+    if (!isConfigured()) return 'The free release only shows night alerts while the app is open. It does not send notifications after you close the app.';
     if (!pushCap) return 'Checking what this device supports…';
     if (pushCap.status === 'unsupported' || pushCap.status === 'needs_install' || pushCap.status === 'blocked') return pushCap.reason;
     if (pushCap.status === 'subscribed') return `This device will be alerted at the simulated wake-ups tonight (${settings.difficulty === 'hardcore' ? 'up to three, at unpredictable times' : 'at most one'}). Turn this off any time.`;
@@ -258,7 +258,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <span>{pushExplanation}</span>
           </div>
           {pushMessage && <p className="text-[10px] text-teal-300">{pushMessage}</p>}
-          <p className="text-[10px] text-stone-500">Android and desktop browsers: works from the browser. iPhone/iPad: only after adding Parenthood to the Home Screen (iOS 16.4 or newer). Nothing about your baby is stored on the alert server except the alert times.</p>
+          {isConfigured() && <p className="text-[10px] text-stone-500">Android and desktop browsers: works from the browser. iPhone/iPad: only after adding Parenthood to the Home Screen (iOS 16.4 or newer). Nothing about your baby is stored on the alert server except the alert times.</p>}
         </div>
       </div>
 
@@ -272,9 +272,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
             <p className="text-[10px] text-stone-400 leading-relaxed">
               {isIOSDevice()
-                ? 'On iPhone/iPad: tap Share, then "Add to Home Screen". Opens full-screen and can receive night alerts.'
+                ? 'On iPhone/iPad: tap Share, then "Add to Home Screen". Opens full-screen on this device.'
                 : canPromptInstall()
-                  ? 'Installs Parenthood like an app: full-screen, works offline, night alerts possible.'
+                  ? 'Installs Parenthood like an app: full-screen and works offline after the first online visit.'
                   : 'Use your browser menu → "Install app" / "Add to Home Screen". (The button appears here when the browser allows a direct prompt.)'}
             </p>
           </div>
@@ -285,7 +285,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Household sync (M8) */}
-      {sync && (
+      {sync?.configured && (
         <div className="p-4 rounded-2xl bg-sky-950/30 border border-sky-800/40 space-y-3">
           <div className="flex items-center space-x-2 text-xs font-bold text-sky-200">
             <Smartphone className="w-4 h-4 text-sky-400" />
@@ -366,7 +366,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span>Delete this simulation</span>
         </div>
         <p className="text-[11px] text-stone-400">
-          Deletes the baby, parents, timeline and journal stored on this device and starts over. Data is stored on this device (and on the sync server while you share a household code); the journal text is sent to an AI service when you ask for an entry.
+          Deletes the baby, caregivers, timeline and journal from this browser and starts over. In the free release, there is no account or cloud backup. Clearing site data or switching browsers will not carry over this simulation.
         </p>
         <button
           onClick={() => {

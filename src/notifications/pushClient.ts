@@ -1,3 +1,5 @@
+import { experimentalCloud } from '../cloudFeatures';
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -30,7 +32,9 @@ export interface ScheduledAlert {
   body: string;
 }
 
-const WORKER_URL: string | undefined = (import.meta as any).env?.VITE_WORKER_URL || (import.meta as any).env?.VITE_PUSH_WORKER_URL;
+const WORKER_URL: string | undefined = experimentalCloud
+  ? import.meta.env.VITE_WORKER_URL || import.meta.env.VITE_PUSH_WORKER_URL
+  : undefined;
 const VAPID_PUBLIC_KEY: string | undefined = (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY;
 
 export function isConfigured(): boolean {
@@ -47,6 +51,7 @@ function isStandalone(): boolean {
 }
 
 export async function getCapability(): Promise<PushCapability> {
+  if (!isConfigured()) return { status: 'unsupported', reason: 'Alerts while the app is closed are not part of this release.' };
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return { status: 'unsupported', reason: 'This browser cannot receive push notifications.' };
   }
@@ -118,6 +123,6 @@ export async function showLocalNightNotification(title: string, body: string): P
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(title, { body, tag: 'parenthood-night', requireInteraction: true, icon: '/icon.svg' });
+    await reg.showNotification(title, { body, tag: 'parenthood-night', requireInteraction: true, icon: new URL('icon.svg', document.baseURI).href });
   } catch {}
 }
