@@ -178,7 +178,7 @@ export function loadSavedAppData(): AppSavedData {
   };
 }
 
-export function saveAppData(data: Partial<AppSavedData>) {
+export function saveAppData(data: Partial<AppSavedData>): boolean {
   try {
     if (data.userProfile !== undefined) {
       localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(data.userProfile));
@@ -211,8 +211,9 @@ export function saveAppData(data: Partial<AppSavedData>) {
     if (data.dayLogs !== undefined) {
       localStorage.setItem(STORAGE_KEYS.DAY_LOGS, JSON.stringify(data.dayLogs));
     }
-  } catch (error) {
-    console.error('Failed to save Parenthood app state:', error);
+    return true;
+  } catch {
+    return false;
   }
 }
 

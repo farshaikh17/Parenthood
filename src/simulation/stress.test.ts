@@ -90,6 +90,19 @@ describe('Production journey / offline regression', () => {
     }
   }, 15_000);
 
+  it('reports a refused legacy save instead of claiming it was stored', () => {
+    const local = mockStorage();
+    const data = input();
+    expect(saveAppData({ baby: data.baby })).toBe(true);
+    const before = [...local.entries()];
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => local.get(key) ?? null,
+      setItem: () => { throw new DOMException('Storage full', 'QuotaExceededError'); },
+    });
+    expect(saveAppData({ baby: { ...data.baby, name: 'Refused update' } })).toBe(false);
+    expect([...local.entries()]).toEqual(before);
+  });
+
   it('skips old details across a 60-day gap but advances both clocks; pause and wall-clock rollback never advance', () => {
     vi.spyOn(Math, 'random').mockImplementation(seededRandom(42));
     const origin = input();
