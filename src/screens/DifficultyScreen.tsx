@@ -149,7 +149,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
       <div className="pt-6">
         <button
           onClick={() => onNext(difficulty, nighttimeAlerts, unitSystem)}
-          className="w-full py-3.5 px-6 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 shadow-lg shadow-teal-950/50"
+          className="w-full py-3.5 px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 shadow-lg shadow-teal-950/50"
         >
           <span>Continue</span>
           <ArrowRight className="w-4 h-4" />

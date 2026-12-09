@@ -26,12 +26,14 @@ interface SettingsScreenProps {
   settings: SimulationSettings;
   onUpdateSettings: (newSettings: Partial<SimulationSettings>) => void;
   onResetSimulation: () => void;
+  backupControls?: React.ReactNode;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
   onUpdateSettings,
   onResetSimulation,
+  backupControls,
 }) => {
   const [installTick, setInstallTick] = useState(0);
   useEffect(() => onInstallAvailabilityChange(() => setInstallTick(t => t + 1)), []);
@@ -86,7 +88,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span>How time works</span>
         </div>
         <p className="text-[11px] text-stone-400 leading-relaxed">{TIME_MODEL_EXPLAINER}</p>
-        <p className="text-[10px] text-stone-500">
+        <p className="text-[10px] text-stone-400">
           Current schedule: about {estimateRealDays(settings.compressionSchedule)} real days for six months.
           {settings.compressionSchedule.map(s => ` ≤${s.untilAgeDays}d: ${s.devDaysPerRealDay}×`).join(' ·')}
         </p>
@@ -101,6 +103,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
           <input
             type="checkbox"
+            aria-label="Away care"
             checked={settings.awayAutopilotEnabled}
             onChange={(e) => onUpdateSettings({ awayAutopilotEnabled: e.target.checked })}
             className="accent-teal-500 w-4 h-4 rounded cursor-pointer"
@@ -138,7 +141,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               }`}
             >
               <div className="text-xs">{item.label}</div>
-              <div className="text-[9px] text-stone-500 font-mono mt-0.5">{item.desc}</div>
+              <div className="text-[9px] text-stone-400 font-mono mt-0.5">{item.desc}</div>
             </button>
           ))}
         </div>
@@ -188,6 +191,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
           <input
             type="checkbox"
+            aria-label="Night mode"
             checked={settings.nighttimeAlertsEnabled}
             onChange={(e) => onUpdateSettings({ nighttimeAlertsEnabled: e.target.checked })}
             className="accent-indigo-500 w-4 h-4 rounded cursor-pointer"
@@ -226,18 +230,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 flex items-center justify-between">
         <div className="space-y-0.5">
           <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
-            {settings.soundEffectsEnabled ? <Volume2 className="w-4 h-4 text-teal-400" /> : <VolumeX className="w-4 h-4 text-stone-500" />}
+            {settings.soundEffectsEnabled ? <Volume2 className="w-4 h-4 text-teal-400" /> : <VolumeX className="w-4 h-4 text-stone-400" />}
             <span>Sounds</span>
           </div>
           <p className="text-[10px] text-stone-400">Chimes, coos and alert tones</p>
         </div>
         <input
           type="checkbox"
+          aria-label="Sounds"
           checked={settings.soundEffectsEnabled}
           onChange={(e) => onUpdateSettings({ soundEffectsEnabled: e.target.checked })}
           className="accent-teal-500 w-4 h-4 rounded cursor-pointer"
         />
       </div>
+
+      {backupControls}
 
       {/* Section 5: Reset Simulation */}
       <div className="p-4 rounded-2xl bg-rose-950/20 border border-rose-900/40 space-y-3">
@@ -246,7 +253,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span>Delete this simulation</span>
         </div>
         <p className="text-[11px] text-stone-400">
-          Deletes the baby, caregivers, timeline and journal from this browser and starts over. In the free release, there is no account or cloud backup. Clearing site data or switching browsers will not carry over this simulation.
+          Deletes the baby, caregivers, timeline and journal from this browser and starts over. There is no automatic cloud backup. Download a backup first if you want to keep or move this simulation.
         </p>
         <button
           onClick={() => {
@@ -264,13 +271,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="p-4 rounded-2xl bg-stone-800/20 border border-stone-800 flex items-center justify-between">
         <div className="space-y-0.5">
           <div className="flex items-center space-x-2 text-xs font-bold text-stone-400">
-            <Zap className="w-4 h-4 text-stone-500" />
+            <Zap className="w-4 h-4 text-stone-400" />
             <span>Developer mode</span>
           </div>
-          <p className="text-[10px] text-stone-500">Shows testing controls (speed, pause).</p>
+          <p className="text-[10px] text-stone-400">Shows testing controls (speed, pause).</p>
         </div>
         <input
           type="checkbox"
+          aria-label="Developer mode"
           checked={settings.developerMode}
           onChange={(e) => onUpdateSettings({ developerMode: e.target.checked })}
           className="accent-stone-500 w-4 h-4 rounded cursor-pointer"
@@ -278,7 +286,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </div>
 
       {/* About & disclaimer */}
-      <div className="pt-2 pb-4 text-[10px] text-stone-500 space-y-2 px-1">
+      <div className="pt-2 pb-4 text-[10px] text-stone-400 space-y-2 px-1">
         <p className="font-semibold text-stone-400 text-center">Parenthood</p>
         <p className="leading-relaxed">{DISCLAIMER_LONG}</p>
       </div>

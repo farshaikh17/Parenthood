@@ -7,7 +7,8 @@ It is not medical advice or an assessment of anyone's fitness to parent.
 - A real-time care clock and an accelerated development clock.
 - Care actions, milestones, away-care, an event timeline, and factual journals and reports.
 - In-app night alerts when enabled; no notifications after the app closes.
-- Browser-local saves and offline access after the first successful online visit.
+- Browser-local saves and offline access after the first successful online visit. Use Settings to download a private backup or restore it on another device. No account or upload.
+- One writable Parenthood tab or installed window per browser profile. A second waits for the first to close, so it cannot overwrite a newer save.
 - No account, ads, remote database, AI service or subscription. Saves stay in this browser.
 
 ## Run and release

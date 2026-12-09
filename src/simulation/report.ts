@@ -131,7 +131,8 @@ export function buildJourneyReport(
   }
 
   const sniffles = events.filter(e => e.type === 'illness_start').length;
-  if (sniffles > 0) patterns.push(`${sniffles} mild ${sniffles === 1 ? 'episode' : 'episodes'} (snuffles or an unsettled tummy), all of which passed.`);
+  if (sniffles > 0) patterns.push(`${sniffles} mild ${sniffles === 1 ? 'episode' : 'episodes'} (snuffles or an unsettled tummy) in the available timeline.`);
+  if (state.healthState !== 'healthy') patterns.push('A simulated mild episode is still ongoing.');
 
   return {
     babyName: baby.name,

@@ -70,12 +70,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
       <div className="space-y-3 pb-2">
         <button
           onClick={onStart}
-          className="w-full py-3.5 px-6 rounded-2xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-semibold text-sm transition-all shadow-lg shadow-teal-950/50 flex items-center justify-center space-x-2"
+          className="w-full py-3.5 px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 active:bg-teal-700 text-white font-semibold text-sm transition-all shadow-lg shadow-teal-950/50 flex items-center justify-center space-x-2"
         >
           <span>Begin</span>
           <ArrowRight className="w-4 h-4" />
         </button>
-        <p className="text-center text-[10px] text-stone-500">
+        <p className="text-center text-[10px] text-stone-400">
           Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
           <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-300 focus-visible:outline focus-visible:outline-teal-300">
             Privacy &amp; support

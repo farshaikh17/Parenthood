@@ -158,7 +158,7 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
       <div className="pt-6">
         <button
           type="submit"
-          className="w-full py-3.5 px-6 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 shadow-lg shadow-teal-950/50"
+          className="w-full py-3.5 px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm transition-all flex items-center justify-center space-x-2 shadow-lg shadow-teal-950/50"
         >
           <span>Continue to Simulation Setup</span>
           <ArrowRight className="w-4 h-4" />

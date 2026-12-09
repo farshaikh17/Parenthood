@@ -26,6 +26,17 @@ import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE, getDevelopmental
 import { describeBaby, driftAfterSleepAction, ensurePersonality, preferredCaregiver } from './personality';
 
 /** Stable-enough IDs based on simulation time (not wall clock) plus a short random suffix. */
+/** Record illness recovery from the engine transition, not an unrelated care action. */
+export function recordTickEvents(newEvents: SimulationEvent[], events: SimulationEvent[]): SimulationEvent[] {
+  const recovery = newEvents.find(event => event.type === 'illness_end');
+  if (!recovery) return newEvents.length ? [...newEvents, ...events] : events;
+  const onset = events.find(event => event.type === 'illness_start' && event.timestamp <= recovery.timestamp);
+  if (!onset || onset.resolved) return [...newEvents, ...events];
+  return [...newEvents, ...events.map(event => event.id === onset.id
+    ? { ...event, resolved: true, resolvedAt: recovery.timestamp, resolvedBy: 'system' as const }
+    : event)];
+}
+
 export function makeId(prefix: string, simTime: number): string {
   return `${prefix}_${Math.floor(simTime)}_${Math.random().toString(36).slice(2, 7)}`;
 }

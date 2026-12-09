@@ -94,7 +94,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
       {/* Timeline List */}
       <div className="space-y-3">
         {combinedTimeline.length === 0 ? (
-          <div className="text-center py-12 text-stone-500 text-xs">
+          <div className="text-center py-12 text-stone-400 text-xs">
             No events logged yet. The simulation will record baby cues and care actions continuously.
           </div>
         ) : (
@@ -142,7 +142,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] text-stone-500 font-mono">{timeStr}</span>
+                        <span className="text-[10px] text-stone-400 font-mono">{timeStr}</span>
                       </div>
                     </div>
 
@@ -193,7 +193,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
                 <div className="space-y-0.5 flex-1">
                   <div className="flex justify-between items-center">
                     <span className="font-semibold text-stone-200 capitalize">{item.title}</span>
-                    <span className="text-[10px] text-stone-500 font-mono">{timeStr}</span>
+                    <span className="text-[10px] text-stone-400 font-mono">{timeStr}</span>
                   </div>
                   <p className="text-[11px] text-stone-400 leading-relaxed">{item.description}</p>
                 </div>

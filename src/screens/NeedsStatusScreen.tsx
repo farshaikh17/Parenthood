@@ -247,7 +247,7 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
       {/* Growth & Development Tracking */}
       <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-3">
         <span className="text-xs font-bold text-stone-200 block">Growth</span>
-        <p className="text-[10px] text-stone-500">A smooth simulated curve, not a real growth chart.</p>
+        <p className="text-[10px] text-stone-400">A smooth simulated curve, not a real growth chart.</p>
         
         <div className="grid grid-cols-2 gap-3">
           <div className="p-3 rounded-xl bg-stone-900 border border-stone-800 text-xs">
@@ -256,7 +256,7 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
               <span>Weight</span>
             </div>
             <p className="text-base font-bold text-stone-100 font-mono">{formatWeight(baby.currentWeightGrams, unitSystem)}</p>
-            <p className="text-[10px] text-stone-500">Birth: {formatWeight(baby.birthWeightGrams, unitSystem)} ({formatWeightDelta(baby.currentWeightGrams - baby.birthWeightGrams, unitSystem)})</p>
+            <p className="text-[10px] text-stone-400">Birth: {formatWeight(baby.birthWeightGrams, unitSystem)} ({formatWeightDelta(baby.currentWeightGrams - baby.birthWeightGrams, unitSystem)})</p>
           </div>
 
           <div className="p-3 rounded-xl bg-stone-900 border border-stone-800 text-xs">
@@ -265,7 +265,7 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
               <span>Length</span>
             </div>
             <p className="text-base font-bold text-stone-100 font-mono">{formatLength(baby.currentLengthCm, unitSystem)}</p>
-            <p className="text-[10px] text-stone-500">Birth: {formatLength(baby.birthLengthCm, unitSystem)}</p>
+            <p className="text-[10px] text-stone-400">Birth: {formatLength(baby.birthLengthCm, unitSystem)}</p>
           </div>
         </div>
       </div>

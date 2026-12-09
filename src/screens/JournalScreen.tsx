@@ -148,7 +148,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
 
             <button
               onClick={handleGenerateReflection}
-                className="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-medium text-xs transition-all flex items-center justify-center space-x-2 shadow-md shadow-teal-950/40"
+                className="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-medium text-xs transition-all flex items-center justify-center space-x-2 shadow-md shadow-teal-950/40"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Write today's entry</span>
@@ -158,7 +158,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
           {/* Journal Entries List */}
           <div className="space-y-3">
             {journalEntries.length === 0 ? (
-              <div className="p-6 text-center text-stone-500 text-xs rounded-2xl border border-dashed border-stone-800">
+              <div className="p-6 text-center text-stone-400 text-xs rounded-2xl border border-dashed border-stone-800">
                 No entries yet. Tap "Write today's entry" to record how today went.
               </div>
             ) : (
@@ -169,10 +169,10 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                 >
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-stone-200">{entry.title}</span>
-                    <span className="text-[10px] text-stone-500 font-mono">{entry.simDateString}</span>
+                    <span className="text-[10px] text-stone-400 font-mono">{entry.simDateString}</span>
                   </div>
 
-                  <p className="text-[10px] text-stone-500 font-mono">{entry.summary}</p>
+                  <p className="text-[10px] text-stone-400 font-mono">{entry.summary}</p>
                   <p className="text-xs text-stone-300 leading-relaxed italic bg-stone-900/60 p-3 rounded-xl border border-stone-800">
                     "{entry.reflection}"
                   </p>
@@ -202,7 +202,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
       {activeTab === 'weeks' && (
         <div className="space-y-3">
           {weeks.length === 0 ? (
-            <div className="p-6 text-center text-stone-500 text-xs rounded-2xl border border-dashed border-stone-800">
+            <div className="p-6 text-center text-stone-400 text-xs rounded-2xl border border-dashed border-stone-800">
               Week summaries appear after the first day.
             </div>
           ) : (
@@ -210,12 +210,12 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               <div key={w.weekIndex} className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-1.5">
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-bold text-stone-200">Week {w.weekIndex + 1}</span>
-                  <span className="text-[10px] text-stone-500 font-mono">{w.days} day{w.days === 1 ? '' : 's'}</span>
+                  <span className="text-[10px] text-stone-400 font-mono">{w.days} day{w.days === 1 ? '' : 's'}</span>
                 </div>
                 <p className="text-[11px] text-stone-300">
                   {w.feeds} feeds • {w.diaperChanges} changes • {w.sleepHoursPerDay} h sleep/day • {w.cryingMinutesPerDay} min crying/day • {w.nightWakings} night wakings
                 </p>
-                <p className="text-[10px] text-stone-500">
+                <p className="text-[10px] text-stone-400">
                   You: {w.userActions} actions • while away: {w.autopilotActions} • average stress {w.avgParentStress}%
                 </p>
                 {w.milestones.length > 0 && <p className="text-[10px] text-teal-300">Milestones: {w.milestones.join(', ')}</p>}

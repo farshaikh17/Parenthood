@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   AppScreen, 
   Baby, 
@@ -22,7 +22,7 @@ import {
   UserMotivation, 
   UserProfile 
 } from './types';
-import { SimulationEngine } from './simulation/engine';
+import { recordTickEvents, SimulationEngine } from './simulation/engine';
 import { runAwayCatchup } from './simulation/autopilot';
 import { getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
 import { autoJournalEntry } from './simulation/report';
@@ -33,7 +33,8 @@ import {
   saveAppData, 
   resetAppStorage, 
   getDefaultSettings,
-  normalizeSimulationTiming
+  normalizeSimulationTiming,
+  type AppSavedData,
 } from './simulation/storage';
 import { INITIAL_MILESTONES } from './simulation/initialData';
 import { soundFx } from './utils/audio';
@@ -56,11 +57,22 @@ import { EventHistoryScreen } from './screens/EventHistoryScreen';
 import { JournalScreen } from './screens/JournalScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { JourneyReportScreen } from './screens/JourneyReportScreen';
+import { BackupControls } from './backup/BackupControls';
+import { decodeBackup, encodeBackup, persistRestore, RESTORE_KEY, writeRestoredSave } from './backup/backup';
 
 // Load saved data and apply the away policy (bounded autopilot catch-up). See simulation/autopilot.ts.
 function getInitialDataWithCatchup() {
-  const loaded = loadSavedAppData();
-  if (!loaded.baby || !loaded.babyState) return loaded;
+  let restoredRaw: string | null = null;
+  let restoreWarning = '';
+  let loaded: AppSavedData | null = null;
+  try {
+    restoredRaw = localStorage.getItem(RESTORE_KEY);
+    if (restoredRaw !== null) loaded = decodeBackup(restoredRaw, false);
+  } catch {
+    restoreWarning = 'The restored save could not be opened. Restore another backup or reload before continuing.';
+  }
+  loaded ??= loadSavedAppData();
+  if (!loaded.baby || !loaded.babyState) return { ...loaded, restoredRaw, restoreWarning };
   const now = Date.now();
   const result = runAwayCatchup(
     {
@@ -78,6 +90,8 @@ function getInitialDataWithCatchup() {
   );
   return {
     ...loaded,
+    restoredRaw,
+    restoreWarning,
     baby: result.baby,
     babyState: result.babyState,
     parents: result.parents,
@@ -92,6 +106,9 @@ function getInitialDataWithCatchup() {
 export default function App() {
   // Load local persistent storage data with continuity catch-up
   const [initialData] = useState(getInitialDataWithCatchup);
+  const restoredRawRef = useRef(initialData.restoredRaw);
+  const restoredUnreadable = useRef(Boolean(initialData.restoreWarning));
+  const [saveWarning, setSaveWarning] = useState(initialData.restoreWarning);
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(initialData.userProfile);
   const [baby, setBaby] = useState<Baby | null>(initialData.baby);
@@ -127,9 +144,15 @@ export default function App() {
     soundFx.setEnabled(settings.soundEffectsEnabled);
   }, [settings.soundEffectsEnabled]);
 
-  // Persist state to localStorage on changes
+  const snapshot: AppSavedData = {
+    userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs,
+  };
+
+  // A restored journey uses a single key so a quota failure cannot write half a save.
+  // Original local saves keep their existing format and migration support.
   useEffect(() => {
-    saveAppData({
+    if (restoredUnreadable.current) return;
+    const save: AppSavedData = {
       userProfile,
       baby,
       babyState,
@@ -140,7 +163,25 @@ export default function App() {
       journalEntries,
       milestones,
       dayLogs,
-    });
+    };
+    try {
+      if (restoredRawRef.current !== null) {
+        if (localStorage.getItem(RESTORE_KEY) !== restoredRawRef.current) {
+          setSaveWarning('The saved simulation changed in another tab. Reload to continue from that save.');
+          return;
+        }
+        restoredRawRef.current = writeRestoredSave(localStorage, restoredRawRef.current, save);
+      } else {
+        if (localStorage.getItem(RESTORE_KEY) !== null) {
+          setSaveWarning('A backup was restored in another tab. Reload to continue from that save.');
+          return;
+        }
+        saveAppData(save);
+      }
+      setSaveWarning('');
+    } catch {
+      setSaveWarning('The browser could not save recent changes. Keep this tab open and download a backup from Settings.');
+    }
   }, [userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs]);
 
   // Main Simulation Loop Timer (Runs every 1 second)
@@ -193,7 +234,7 @@ export default function App() {
       }));
 
       if (result.newEvents.length > 0) {
-        setEvents(prev => [...result.newEvents, ...prev]);
+        setEvents(prev => recordTickEvents(result.newEvents, prev));
         if (result.newEvents.some(e => e.severity === 'urgent' || e.severity === 'warning')) {
           soundFx.playAlert();
         }
@@ -391,9 +432,58 @@ export default function App() {
     setEvents(prev => prev.map(e => e.id === eventId ? { ...e, resolved: true, resolvedAt: settings.simulatedTimeMs, resolvedBy: 'user' as const } : e));
   };
 
+  const handleExportBackup = () => {
+    const content = encodeBackup(snapshot);
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `parenthood-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const handleRestoreBackup = (data: AppSavedData) => {
+    // No simulation state is updated until the complete file is safely stored.
+    const result = persistRestore(localStorage, data, Date.now());
+    restoredRawRef.current = result.raw;
+    restoredUnreadable.current = false;
+    setSaveWarning('');
+    const restored = result.data;
+    setUserProfile(restored.userProfile);
+    setBaby(restored.baby);
+    setBabyState(restored.babyState);
+    setParents(restored.parents);
+    setSettings(restored.settings);
+    setActionRecords(restored.actionRecords);
+    setEvents(restored.events);
+    setJournalEntries(restored.journalEntries);
+    setMilestones(restored.milestones);
+    setDayLogs(restored.dayLogs);
+    setActiveActionModal(null);
+    setNightAlert(null);
+    setCurrentScreen('dashboard');
+    setFeedback({ text: 'Backup restored.', tone: 'good' });
+  };
+
   // Reset Simulation
   const handleResetSimulation = () => {
-    resetAppStorage();
+    try {
+      if (localStorage.getItem(RESTORE_KEY) !== restoredRawRef.current) {
+        setSaveWarning('The saved simulation changed in another tab. Reload before deleting it.');
+        return;
+      }
+      // Clear legacy copies before the active slot: a reset must not revive the earlier journey.
+      resetAppStorage();
+      localStorage.removeItem(RESTORE_KEY);
+    } catch {
+      setSaveWarning('The browser did not allow saved data to be deleted.');
+      return;
+    }
+    restoredRawRef.current = null;
+    restoredUnreadable.current = false;
+    setSaveWarning('');
     setUserProfile(null);
     setBaby(null);
     setBabyState(null);
@@ -416,6 +506,7 @@ export default function App() {
 
   return (
     <AppShell>
+      {saveWarning && <p role="alert" className="px-4 py-2 text-xs text-amber-100 bg-amber-950">{saveWarning}</p>}
       {/* Top App Bar for Main Simulation Screens */}
       {isMainScreen && (
         <TopAppBar
@@ -437,7 +528,12 @@ export default function App() {
       {/* Screen Router */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
-          <WelcomeScreen onStart={() => setCurrentScreen('onboarding')} />
+          <div className="flex-1 flex flex-col overflow-y-auto">
+            <WelcomeScreen onStart={() => setCurrentScreen('onboarding')} />
+            <div className="px-4 pb-4">
+              <BackupControls onRestore={handleRestoreBackup} />
+            </div>
+          </div>
         )}
 
         {currentScreen === 'onboarding' && (
@@ -552,6 +648,7 @@ export default function App() {
             settings={settings}
             onUpdateSettings={updateSettings}
             onResetSimulation={handleResetSimulation}
+            backupControls={<BackupControls onRestore={handleRestoreBackup} onExport={handleExportBackup} />}
           />
         )}
       </main>

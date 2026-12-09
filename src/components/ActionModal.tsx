@@ -169,7 +169,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 onChange={(e) => setFeedAmount(parseFloat(e.target.value))}
                 className="w-full accent-amber-500 bg-stone-800 rounded-lg cursor-pointer h-2"
               />
-              <div className="flex justify-between text-[10px] text-stone-500 mt-1">
+              <div className="flex justify-between text-[10px] text-stone-400 mt-1">
                 <span>{formatVolume(slider.toMl(slider.min), unitSystem)}</span>
                 <span>{formatVolume(slider.toMl(slider.max), unitSystem)}</span>
               </div>
@@ -178,7 +178,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <button
               onClick={() => handlePerform({ amountMl: slider.toMl(feedAmount), method: feedMethod })}
               disabled={isPerforming}
-              className="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-medium text-sm transition-all shadow-lg shadow-amber-900/30 flex items-center justify-center space-x-2"
+              className="w-full py-3 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-medium text-sm transition-all shadow-lg shadow-amber-900/30 flex items-center justify-center space-x-2"
             >
               {isPerforming ? (
                 <span>Feeding {baby.name}... ({progress}%)</span>
@@ -363,7 +363,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
               <p className="text-stone-300 mt-2 text-[11px]">
                 Put {baby.name} down in the cot on their back. If they are hungry, windy or not tired, they won't settle.
               </p>
-              <p className="mt-2 text-stone-500 text-[10px]">
+              <p className="mt-2 text-stone-400 text-[10px]">
                 Safe-sleep guidance for a real baby should come from a qualified source, not this app.
               </p>
             </div>
