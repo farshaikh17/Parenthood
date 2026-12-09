@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOPILOT_DEFAULTS, runAwayCatchup, type AwayCatchupInput } from './autopilot';
 import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE, isJourneyComplete } from './clock';
 import { SimulationEngine } from './engine';
+import { buildJourneyReport } from './report';
 import { INITIAL_MILESTONES } from './initialData';
 import { seededRandom } from './personality';
 import { loadSavedAppData, MAX_ACTIONS, MAX_EVENTS, saveAppData } from './storage';
@@ -99,6 +100,28 @@ describe('Production journey / offline regression', () => {
     expect(result.dayLogs.every(d => d.dayNumber >= 59)).toBe(true);
     expect(runAwayCatchup(result, START + 30 * DAY).processedSimMs).toBe(0);
     expect(runAwayCatchup({ ...result, settings: { ...result.settings, isPaused: true } }, START + 65 * DAY).processedSimMs).toBe(0);
+  });
+
+  it('reports ongoing illness accurately and resolves it only at the recovery tick', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const data = input();
+    const sick = {
+      ...data, babyState: createMockState({ hunger: 95, healthState: 'sniffles', healthUntil: START + DAY }),
+      events: [{ id: 'illness-1', timestamp: START, dayNumber: 0, type: 'illness_start' as const,
+        title: 'Snuffles', description: '', educationalNote: '', severity: 'warning' as const, resolved: false }],
+    };
+    const ongoing = runAwayCatchup(sick, START + DAY / 4);
+    expect(ongoing.autopilotSummary!.feeds).toBeGreaterThan(0);
+    expect(ongoing.events.find(e => e.id === 'illness-1')).toMatchObject({ resolved: false });
+    const report = buildJourneyReport(ongoing.baby, ongoing.babyState, ongoing.parents, ongoing.userProfile,
+      ongoing.actionRecords, ongoing.events, ongoing.dayLogs, ongoing.milestones);
+    expect(report.patterns.join(' ')).toMatch(/still ongoing/);
+    expect(report.patterns.join(' ')).not.toMatch(/all of which passed/);
+    const recovered = runAwayCatchup(ongoing, START + DAY);
+    expect(recovered.babyState.healthState).toBe('healthy');
+    expect(recovered.events.find(e => e.id === 'illness-1')).toMatchObject({
+      resolved: true, resolvedBy: 'system', resolvedAt: START + DAY,
+    });
   });
 
   it('does not apply a learned active-caregiver bonus to autopilot care', () => {

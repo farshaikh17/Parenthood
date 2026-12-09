@@ -14,7 +14,7 @@ import {
   SimulationSettings,
   UserProfile
 } from '../types';
-import { SimulationEngine, makeId } from './engine';
+import { SimulationEngine, makeId, recordTickEvents } from './engine';
 import { accumulateAction, accumulateTick } from './dayLog';
 import { EVENT_NOTES } from '../content/copy';
 import { isNighttimeHour } from './engine';
@@ -118,7 +118,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     baby = tick.nextBaby;
     state = tick.nextState;
     parents = tick.nextParents;
-    events = [...tick.newEvents, ...events];
+    events = recordTickEvents(tick.newEvents, events);
     milestones = tick.updatedMilestones;
     settings = { ...settings, simulatedTimeMs: settings.simulatedTimeMs + delta };
     processed += delta;
@@ -181,7 +181,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
 
     // Autopilot resolves the crying/night events it responded to
     events = events.map(e =>
-      !e.resolved && (e.type === 'crying_spell' || e.type === 'night_waking' || e.type === 'sleep_regression' || e.type === 'hunger_cue' || e.type === 'evening_fussiness' || e.type === 'illness_start')
+      !e.resolved && (e.type === 'crying_spell' || e.type === 'night_waking' || e.type === 'sleep_regression' || e.type === 'hunger_cue' || e.type === 'evening_fussiness')
         ? { ...e, resolved: true, resolvedAt: settings.simulatedTimeMs, resolvedBy: 'autopilot' as const }
         : e
     );
