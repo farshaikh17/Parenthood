@@ -5,7 +5,9 @@
 
 import { MAX_ACTIONS, MAX_EVENTS, normalizeSimulationTiming, type AppSavedData } from '../simulation/storage';
 
-export const MAX_BACKUP_BYTES = 1024 * 1024;
+const MAX_BACKUP_MIB = 8;
+export const MAX_BACKUP_BYTES = MAX_BACKUP_MIB * 1024 * 1024;
+const BACKUP_TOO_LARGE = `This backup is too large (maximum ${MAX_BACKUP_MIB} MiB).`;
 export const RESTORE_KEY = 'parenthood_restored_save_v1';
 const FORMAT = 'parenthood-backup';
 const VERSION = 1;
@@ -107,7 +109,7 @@ const journal = shape({
     avgParentStress: percent, derivedFromLog: bool,
   }),
   milestonesEarned: array(str(), 64),
-}, { parentNotes: str() });
+}, { parentNotes: str(MAX_BACKUP_BYTES) });
 const milestone = shape({
   id, title: str(), category: oneOf('motor', 'social', 'cognitive', 'sleep_growth'), minAgeDays: day,
   description: str(), educationalInsight: str(), unlocked: bool,
@@ -134,7 +136,7 @@ export function encodeBackup(data: AppSavedData): string {
 
 export function decodeBackup(json: string, enforceFileLimit = true): AppSavedData {
   if (enforceFileLimit && (json.length > MAX_BACKUP_BYTES || new TextEncoder().encode(json).length > MAX_BACKUP_BYTES)) {
-    throw new Error('This backup is too large (maximum 1 MB).');
+    throw new Error(BACKUP_TOO_LARGE);
   }
   let raw: unknown;
   try { raw = JSON.parse(json); } catch { throw new Error('This file is not valid backup JSON.'); }
@@ -158,7 +160,7 @@ export function decodeBackup(json: string, enforceFileLimit = true): AppSavedDat
 }
 
 export async function readBackup(file: File): Promise<AppSavedData> {
-  if (file.size > MAX_BACKUP_BYTES) throw new Error('This backup is too large (maximum 1 MB).');
+  if (file.size > MAX_BACKUP_BYTES) throw new Error(BACKUP_TOO_LARGE);
   try {
     return decodeBackup(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
   } catch (error) {

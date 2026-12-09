@@ -10,6 +10,7 @@ import { INITIAL_MILESTONES } from '../simulation/initialData';
 import { runAwayCatchup } from '../simulation/autopilot';
 import { SimulationEngine } from '../simulation/engine';
 import { autoJournalEntry } from '../simulation/report';
+import { getDayLog } from '../simulation/dayLog';
 import { createMockBaby, createMockParents, createMockState, createMockUserProfile } from '../simulation/testUtils';
 
 const start = 1700000000000;
@@ -29,6 +30,18 @@ describe('Parenthood save file', () => {
     const save = fixture();
     save.baby.name = '小明 💙';
     expect(decodeBackup(encodeBackup(save))).toEqual(save);
+  });
+
+  it('round trips a large journal without losing long notes or Unicode', () => {
+    const save = fixture();
+    const note = 'A long private note 💙 '.repeat(2500);
+    save.journalEntries = Array.from({ length: 48 }, (_, i) => ({
+      ...autoJournalEntry(save.baby!, i, getDayLog([], i), start + i * day, [], []),
+      parentNotes: note + i,
+    }));
+    const raw = encodeBackup(save);
+    expect(new TextEncoder().encode(raw).byteLength).toBeGreaterThan(1024 * 1024);
+    expect(decodeBackup(raw).journalEntries).toEqual(save.journalEntries);
   });
 
   it('rejects malformed, unrecognized, future version, and oversized files before reading', async () => {

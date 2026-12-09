@@ -176,7 +176,7 @@ export default function App() {
           setSaveWarning('A backup was restored in another tab. Reload to continue from that save.');
           return;
         }
-        saveAppData(save);
+        if (!saveAppData(save)) throw new Error('Local storage refused the save.');
       }
       setSaveWarning('');
     } catch {
