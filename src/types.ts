@@ -321,7 +321,6 @@ export type AppScreen =
   | 'parent_profile'
   | 'difficulty_select'
   | 'create_baby'
-  | 'notification_permission'
   | 'dashboard'
   | 'needs_status'
   | 'parent_status'
@@ -329,3 +328,9 @@ export type AppScreen =
   | 'journal'
   | 'settings'
   | 'journey_report';
+
+export interface ScheduledAlert {
+  atRealMs: number;
+  title: string;
+  body: string;
+}

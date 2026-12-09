@@ -37,13 +37,7 @@ import {
 import { INITIAL_MILESTONES } from './simulation/initialData';
 import { soundFx } from './utils/audio';
 import { NightAlert } from './components/NightAlert';
-import { predictCareAlerts } from './simulation/carePredictor';
-import { scheduleAlerts, showLocalNightNotification, isConfigured as pushConfigured } from './notifications/pushClient';
 import { ensurePersonality } from './simulation/personality';
-import { useHouseholdSync, RemoteApplyInfo } from './sync/useHouseholdSync';
-import { makeId } from './simulation/engine';
-import { EVENT_NOTES } from './content/copy';
-import { AppSavedData } from './simulation/storage';
 
 import { AppShell } from './components/AppShell';
 import { TopAppBar, BottomNavigationBar } from './components/Navigation';
@@ -60,7 +54,6 @@ import { ParentStatusScreen } from './screens/ParentStatusScreen';
 import { EventHistoryScreen } from './screens/EventHistoryScreen';
 import { JournalScreen } from './screens/JournalScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { NotificationPermissionScreen } from './screens/NotificationPermissionScreen';
 import { JourneyReportScreen } from './screens/JourneyReportScreen';
 
 // Load saved data and apply the away policy (bounded autopilot catch-up). See simulation/autopilot.ts.
@@ -121,45 +114,7 @@ export default function App() {
   const [feedback, setFeedback] = useState<{ text: string; tone: 'good' | 'neutral' | 'bad' } | null>(null);
   // M7: the baby-monitor overlay (dark screen + crying, needs hidden until you "go to" the baby)
   const [nightAlert, setNightAlert] = useState<{ atMs: number } | null>(null);
-  const openedFromNightPush = useRef(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('night') === '1');
 
-  // M8: two phones, one baby. The phone that acted last runs the simulation; the other watches.
-  const syncData: AppSavedData = { userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs };
-  const applyRemote = (data: AppSavedData, info: RemoteApplyInfo) => {
-    let d = data;
-    if (info.takeOver && d.baby && d.babyState) {
-      // The other phone stopped caring a while ago: cover the gap with the normal away policy
-      const r = runAwayCatchup({ baby: d.baby, babyState: d.babyState, parents: d.parents, userProfile: d.userProfile, settings: d.settings, events: d.events, actionRecords: d.actionRecords, milestones: d.milestones, dayLogs: d.dayLogs }, Date.now());
-      d = { ...d, baby: r.baby, babyState: r.babyState, parents: r.parents, settings: { ...r.settings, lastRealTimestampMs: Date.now() }, events: r.events, actionRecords: r.actionRecords, milestones: r.milestones, dayLogs: r.dayLogs };
-    }
-    const note: SimulationEvent | null = d.baby && (info.takeOver || info.leaderChanged) ? {
-      id: makeId('sync', d.settings.simulatedTimeMs),
-      timestamp: d.settings.simulatedTimeMs,
-      dayNumber: Math.floor(d.baby.developmentalAgeDays),
-      type: 'sync',
-      source: 'system',
-      title: info.takeOver ? 'This phone took over' : `Updated from ${info.fromDeviceName}`,
-      description: info.takeOver
-        ? `${info.fromDeviceName} stopped caring about ${Math.max(1, Math.round(info.gapMs / 60000))} minutes ago, so this phone picked ${d.baby.name} up from the latest shared save.`
-        : `${d.baby.name}'s latest state came from ${info.fromDeviceName}. This phone is watching until you do something.`,
-      educationalNote: EVENT_NOTES.sync.body,
-      severity: 'info',
-      resolved: true,
-      resolvedAt: d.settings.simulatedTimeMs
-    } : null;
-    setUserProfile(d.userProfile);
-    setBaby(d.baby);
-    setBabyState(d.babyState);
-    setParents(d.parents);
-    setSettings({ ...d.settings, lastRealTimestampMs: Date.now() });
-    setActionRecords(d.actionRecords);
-    setEvents(note ? [note, ...d.events] : d.events);
-    setJournalEntries(d.journalEntries);
-    setMilestones(d.milestones);
-    setDayLogs(d.dayLogs);
-    if (d.baby && currentScreen === 'welcome') setCurrentScreen('dashboard');
-  };
-  const sync = useHouseholdSync(syncData, applyRemote);
   useEffect(() => {
     if (!feedback) return;
     const t = setTimeout(() => setFeedback(null), 7000);
@@ -193,7 +148,6 @@ export default function App() {
   // Main Simulation Loop Timer (Runs every 1 second)
   useEffect(() => {
     if (!baby || !babyState || settings.isPaused) return;
-    if (!sync.isLeader) return; // another phone is caring; this one only watches
 
     const interval = setInterval(() => {
       const deltaSimMs = 1000 * settings.timeSpeed;
@@ -230,9 +184,6 @@ export default function App() {
         const nightWake = result.newEvents.find(e => e.type === 'night_waking' || e.type === 'sleep_regression');
         if (nightWake && settings.nighttimeAlertsEnabled) {
           setNightAlert({ atMs: Date.now() });
-          if (document.visibilityState === 'hidden') {
-            showLocalNightNotification(`${baby.name} is awake`, 'Open Parenthood to see what they need.');
-          }
         }
       }
 
@@ -240,7 +191,7 @@ export default function App() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [baby, babyState, parents, settings, events, milestones, userProfile, sync.isLeader]);
+  }, [baby, babyState, parents, settings, events, milestones, userProfile]);
 
   // At the end of every care day, write a factual journal entry automatically (no AI, no invention)
   useEffect(() => {
@@ -256,16 +207,7 @@ export default function App() {
   useEffect(() => {
     const onVisible = () => {
       if (!baby || !babyState) return;
-      if (document.visibilityState === 'hidden') {
-        // Before you look away, predict the baby's next needs (feeds, night wakings) plus
-        // "don't forget" check-ins, and hand those child updates to the push server (if configured)
-        if (userProfile) {
-          const alerts = predictCareAlerts(baby, babyState, parents, settings, Date.now());
-          scheduleAlerts(userProfile.id, alerts);
-        }
-        return;
-      }
-      if (!sync.isLeader) return; // the caring phone owns the gap; we will pull its save
+      if (document.visibilityState === 'hidden') return;
       const now = Date.now();
       const result = runAwayCatchup(
         { baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs },
@@ -284,15 +226,7 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs, sync.isLeader]);
-
-  // Opened from a night notification: show the monitor screen first if the baby really is awake
-  useEffect(() => {
-    if (!openedFromNightPush.current || !baby || !babyState) return;
-    openedFromNightPush.current = false;
-    try { window.history.replaceState({}, '', window.location.pathname); } catch {}
-    if (!babyState.isSleeping && babyState.comfort < 60) setNightAlert({ atMs: Date.now() });
-  }, [baby, babyState]);
+  }, [baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs]);
 
   // Calculate score report
   const scoreReport: ScoreReport = babyState && userProfile ? SimulationEngine.calculateScore(
@@ -373,14 +307,13 @@ export default function App() {
     setBabyState(initialBabyState);
     setUserProfile(prev => prev ? { ...prev, onboardingCompleted: true } : null);
     setSettings(prev => ({ ...prev, simulatedTimeMs: Date.now(), lastRealTimestampMs: Date.now(), isPaused: false }));
-    setCurrentScreen(pushConfigured() ? 'notification_permission' : 'dashboard');
+    setCurrentScreen('dashboard');
     soundFx.playSuccessChime();
   };
 
   // Care Action Handler
   const handlePerformAction = (actionType: string, params?: any) => {
     if (!baby || !babyState) return;
-    sync.claimLeadership(); // acting on this phone makes it the caring phone
 
     const activeParentId = userProfile?.activeParentId || parents[0]?.id || 'parent_primary';
     const result = SimulationEngine.applyAction(
@@ -429,7 +362,6 @@ export default function App() {
 
   // Reset Simulation
   const handleResetSimulation = () => {
-    sync.leave();
     resetAppStorage();
     setUserProfile(null);
     setBaby(null);
@@ -507,14 +439,6 @@ export default function App() {
           />
         )}
 
-        {currentScreen === 'notification_permission' && baby && userProfile && (
-          <NotificationPermissionScreen
-            babyName={baby.name}
-            userId={userProfile.id}
-            onDone={() => setCurrentScreen('dashboard')}
-          />
-        )}
-
         {currentScreen === 'dashboard' && baby && babyState && userProfile && (
           <DashboardScreen
             baby={baby}
@@ -568,13 +492,10 @@ export default function App() {
         {currentScreen === 'journal' && baby && (
           <JournalScreen
             baby={baby}
-            parents={parents}
             milestones={milestones}
             journalEntries={journalEntries}
             recentEvents={events}
-            actionRecords={actionRecords}
             dayLogs={dayLogs}
-            babyState={babyState || undefined}
             simulatedTimeMs={settings.simulatedTimeMs}
             onAddJournalEntry={(entry) => setJournalEntries(prev => [entry, ...prev])}
           />
@@ -600,18 +521,10 @@ export default function App() {
             settings={settings}
             onUpdateSettings={(newSettings) => setSettings(prev => ({ ...prev, ...newSettings }))}
             onResetSimulation={handleResetSimulation}
-            userId={userProfile?.id}
-            sync={sync}
-            babyName={baby?.name}
           />
         )}
       </main>
 
-      {isMainScreen && sync.code && !sync.isLeader && (
-        <div className="px-4 py-2 text-[11px] text-sky-100 bg-sky-950/80 border-t border-sky-800 text-center">
-          {sync.leaderName || 'Another phone'} is caring for {baby?.name} — you're watching. Do something and this phone takes over.
-        </div>
-      )}
       {isMainScreen && journeyComplete && (
         <button
           onClick={() => setCurrentScreen('journey_report')}
