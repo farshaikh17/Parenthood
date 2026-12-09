@@ -238,19 +238,19 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
         </div>
       )}
 
-      <p className="text-[10px] text-stone-500 px-1">Scores and percentages here are reflective tools built from the simulation, not a measure of whether anyone is ready to be a parent.</p>
+      <p className="text-[10px] text-stone-400 px-1">Scores and percentages here are reflective tools built from the simulation, not a measure of whether anyone is ready to be a parent.</p>
 
       {/* What the baby has learned — from records only */}
       <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-2">
         <span className="text-xs font-bold text-stone-200 block">What {baby ? baby.name : 'the baby'} has learned about you</span>
         {memorySentences.length === 0 ? (
-          <p className="text-[11px] text-stone-500">Nothing yet — patterns show up after a few days of care.</p>
+          <p className="text-[11px] text-stone-400">Nothing yet — patterns show up after a few days of care.</p>
         ) : (
           <ul className="text-[11px] text-stone-300 space-y-1">
             {memorySentences.map((t, i) => <li key={i}>• {t}</li>)}
           </ul>
         )}
-        <p className="text-[10px] text-stone-500">Built only from what actually happened in the simulation.</p>
+        <p className="text-[10px] text-stone-400">Built only from what actually happened in the simulation.</p>
       </div>
 
       {/* Self-Care Button */}
@@ -261,7 +261,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
         </div>
         <button
           onClick={onOpenSelfCare}
-          className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-medium text-xs shadow-md shadow-amber-950/40 flex items-center space-x-1.5"
+          className="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-medium text-xs shadow-md shadow-amber-950/40 flex items-center space-x-1.5"
         >
           <Coffee className="w-3.5 h-3.5" />
           <span>Take a break</span>
