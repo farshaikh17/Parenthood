@@ -59,8 +59,8 @@ export const SELF_CARE_NOTE: ContentItem = {
   title: 'When you have had enough',
   summary: 'Feeling you cannot take any more happens to a lot of parents.',
   body:
-    'Guidance for real parents: put the baby down somewhere safe (their cot or pram), close the door, go into another room and ' +
-    'take a few minutes to calm down. It is not shameful to ask for help. In the simulation, a break lowers your stress a little ' +
+    'Guidance for real parents: put the baby down in a safe cot, step away briefly, and ' +
+    'take a few minutes to calm down, then check on the baby. It is not shameful to ask for help. In the simulation, a break lowers your stress a little ' +
     'and the baby waits safely.',
   status: 'reviewed',
   sources: [SOURCES.nhsSoothing]
@@ -134,7 +134,7 @@ export const EDUCATIONAL_TOPICS: ContentItem[] = [
 export const HEALTH_NOTE: ContentItem = {
   id: 'health_limits',
   title: 'What the simulation does and does not model',
-  summary: 'Only mild, common, self-limiting episodes — never anything you would need a doctor for.',
+  summary: 'Fictional episodes only. The simulation cannot tell you whether a real baby needs medical care.',
   body:
     'The app models a blocked-up nose that makes feeding and sleeping harder, and the odd windy, unsettled day. It never ' +
     'shows temperatures or diagnoses, and it never models serious illness. For a real baby, guidance is to trust your ' +

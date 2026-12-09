@@ -26,7 +26,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {!online && (
           <div className="flex items-center justify-center gap-1.5 px-3 py-1 text-[11px] bg-amber-950/80 text-amber-100 border-b border-amber-900/60">
             <WifiOff className="w-3 h-3" />
-            <span>Offline — the baby keeps going on this phone; AI explanations and sharing pause until you're back online.</span>
+            <span>Offline. Care and your saved progress still work in this browser.</span>
           </div>
         )}
         <div className="flex-1 flex flex-col overflow-y-auto bg-stone-900 relative">

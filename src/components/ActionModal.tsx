@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { 
   X, 
   Baby as BabyIcon, 
@@ -22,6 +22,7 @@ import {
 import { Baby, BabyState, Parent, UnitSystem, UserProfile } from '../types';
 import { feedSliderConfig, formatVolume } from '../utils/units';
 import { SELF_CARE_NOTE } from '../content/copy';
+import { EducationalCard } from './EducationalCard';
 
 interface ActionModalProps {
   isOpen: boolean;
@@ -54,26 +55,57 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   const [isPerforming, setIsPerforming] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
 
-  if (!isOpen || !actionType) return null;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const actionTimers = useRef<{ interval?: number; finish?: number } | null>(null);
+  const titleId = useId();
+  const open = isOpen && Boolean(actionType);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) return;
+
+    const opener = document.activeElement;
+    element.showModal();
+    title.current?.focus();
+    return () => {
+      if (actionTimers.current) {
+        window.clearInterval(actionTimers.current.interval);
+        window.clearTimeout(actionTimers.current.finish);
+        actionTimers.current = null;
+      }
+      element.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [open]);
+
+  if (!open || !actionType) return null;
 
   const handlePerform = (params?: any) => {
+    if (actionTimers.current) return;
     setIsPerforming(true);
     setProgress(0);
 
-    const interval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setTimeout(() => {
-            setIsPerforming(false);
-            onConfirmAction(actionType, params);
-            onClose();
-          }, 250);
-          return 100;
-        }
-        return prev + 25;
-      });
+    let elapsed = 0;
+    const timers: NonNullable<typeof actionTimers.current> = {};
+    actionTimers.current = timers;
+    timers.interval = window.setInterval(() => {
+      elapsed += 25;
+      setProgress(elapsed);
+      if (elapsed >= 100) {
+        window.clearInterval(timers.interval);
+        timers.finish = window.setTimeout(() => {
+          actionTimers.current = null;
+          setIsPerforming(false);
+          onConfirmAction(actionType, params);
+          onClose();
+        }, 250);
+      }
     }, 120);
+  };
+
+  const dismiss = () => {
+    if (!actionTimers.current) onClose();
   };
 
   const renderContent = () => {
@@ -96,6 +128,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  aria-pressed={feedMethod === 'bottle'}
                   onClick={() => setFeedMethod('bottle')}
                   className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all ${
                     feedMethod === 'bottle'
@@ -107,6 +140,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={feedMethod === 'nursing'}
                   onClick={() => setFeedMethod('nursing')}
                   className={`py-2 px-3 rounded-xl border text-xs font-medium transition-all ${
                     feedMethod === 'nursing'
@@ -126,6 +160,8 @@ export const ActionModal: React.FC<ActionModalProps> = ({
               </div>
               <input
                 type="range"
+                aria-label="Feeding volume"
+                aria-valuetext={formatVolume(slider.toMl(feedAmount), unitSystem)}
                 min={slider.min}
                 max={slider.max}
                 step={slider.step}
@@ -181,6 +217,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                   <button
                     key={item.value}
                     type="button"
+                    aria-pressed={solidFoodType === item.value}
                     onClick={() => setSolidFoodType(item.value)}
                     className={`py-2 px-2.5 rounded-xl border text-xs font-medium text-left transition-all ${
                       solidFoodType === item.value
@@ -379,10 +416,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <div className="text-xs text-stone-300">
               <p className="font-semibold text-stone-100 text-sm mb-1">Ten minutes for you</p>
               <p className="text-stone-400">
-                Put {baby.name} down somewhere safe and step away for ten minutes. It helps. It does not make the workload disappear.
+                Take a simulated ten-minute break. It lowers your caregiver’s stress a little without removing the next care task.
               </p>
-              <p className="text-[10px] text-stone-500 mt-2 leading-relaxed">{SELF_CARE_NOTE.body}</p>
+
             </div>
+            <div className="text-left"><EducationalCard item={SELF_CARE_NOTE} /></div>
             <button
               onClick={() => handlePerform()}
               disabled={isPerforming}
@@ -418,6 +456,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <p className="text-xs text-stone-300">Confirm caregiving action for {baby.name}.</p>
             <button
               onClick={() => handlePerform()}
+              disabled={isPerforming}
               className="w-full py-2.5 px-4 rounded-xl bg-teal-600 text-white text-xs font-semibold"
             >
               Confirm Action
@@ -428,24 +467,31 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-stone-900 border border-stone-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-stone-800 pb-3">
-          <div className="flex items-center space-x-2">
-            <span className="text-sm font-bold text-stone-100 tracking-tight capitalize">
-              {actionType.replace('_', ' ')}
-            </span>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-full text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {renderContent()}
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      className="fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-md max-h-[85dvh] overflow-y-auto bg-stone-900 border border-stone-800 rounded-t-3xl sm:inset-y-0 sm:my-auto sm:rounded-3xl p-5 shadow-2xl space-y-4 backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex items-center justify-between border-b border-stone-800 pb-3">
+        <h2 id={titleId} ref={title} tabIndex={-1} className="text-sm font-bold text-stone-100 tracking-tight capitalize">
+          {actionType.replaceAll('_', ' ')}
+        </h2>
+        <button
+          type="button"
+          aria-label="Close care action"
+          onClick={dismiss}
+          disabled={isPerforming}
+          className="p-1 rounded-full text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors disabled:opacity-50"
+        >
+          <X className="w-5 h-5" />
+        </button>
       </div>
-    </div>
+
+      {renderContent()}
+    </dialog>
   );
 };

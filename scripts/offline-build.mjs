@@ -7,11 +7,24 @@ export function offlineBuild() {
   return {
     name: 'parenthood-offline-build',
     apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler() {
+        return [{
+          tag: 'meta',
+          attrs: {
+            'http-equiv': 'Content-Security-Policy',
+            content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
+          },
+          injectTo: 'head-prepend',
+        }];
+      },
+    },
     writeBundle: {
       order: 'post',
       handler({ dir }, bundle) {
         const files = [...new Set([
-          'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
+          'index.html', 'privacy.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
           ...Object.keys(bundle).filter(file => !file.endsWith('.map')),
         ])].sort();
         const root = resolve(dir || 'dist');

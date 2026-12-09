@@ -111,7 +111,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
             activeTab === 'journal' ? 'bg-teal-700 text-white shadow-sm' : 'text-stone-400 hover:text-stone-200'
           }`}
         >
-          Days ({journalEntries.length})
+          Entries ({journalEntries.length})
         </button>
         <button
           onClick={() => setActiveTab('milestones')}
@@ -134,7 +134,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               <h3 className="text-xs font-bold text-teal-200">Day {ageDays + 1} with {baby.name}</h3>
             </div>
             <p className="text-[11px] text-stone-300 leading-relaxed">
-              Save an entry from your recorded feeds, changes, sleep, crying and care. Your notes stay on this device in the free release.
+              Save an entry from your recorded feeds, changes, sleep, crying and care. Your notes stay on this device. You can save more than one entry a day.
             </p>
 
             <textarea

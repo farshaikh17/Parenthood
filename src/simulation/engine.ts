@@ -608,7 +608,7 @@ export class SimulationEngine {
     const pref = isAutopilot ? null : preferredCaregiver(state, parents);
     const nonPreferredPenalty = pref && pref.parent.id !== activeParentId && state.comfort < 40 ? 0.85 : 1.0;
 
-    if (isSoothingAction && currentAffinity > 50) {
+    if (isSoothingAction && !isAutopilot && currentAffinity > 50) {
       // Modest comfort bonus (+1 to +6)
       caregiverComfortBonus = Math.min(6, Math.max(1, Math.round((currentAffinity - 50) / 10)));
       // Modest confidence bonus (+1 to +3)
