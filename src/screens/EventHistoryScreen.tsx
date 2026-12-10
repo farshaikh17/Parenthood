@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isAcknowledgementOnly } from '../simulation/eventOutcomes';
 import React, { useState } from 'react';
 import { CareActionRecord, SimulationEvent } from '../types';
 import { 
@@ -58,6 +59,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
       educationalNote: e.educationalNote,
       severity: e.severity,
       resolved: e.resolved,
+      acknowledgedOnly: isAcknowledgementOnly(e),
     })),
     ...actions.map(a => ({
       id: a.id,
@@ -160,6 +162,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
                   </div>
 
                   <p className="text-xs text-stone-300 leading-relaxed">{item.description}</p>
+                  {item.acknowledgedOnly && <p className="text-[10px] text-stone-400">Acknowledged. No care outcome recorded.</p>}
 
                   {/* "Why did this happen?" — local explanation from the simulation */}
                   {item.educationalNote && (

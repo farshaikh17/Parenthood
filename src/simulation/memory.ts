@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { wasActuallyResolved } from './eventOutcomes';
 import { Baby, BabyState, CareActionRecord, DayLog, Parent, SimulationEvent } from '../types';
 import { BabyMemorySummary, summarizeMemory } from './personality';
 
@@ -17,7 +18,7 @@ export function buildMemorySummary(
 ): BabyMemorySummary {
   // How long crying spells lasted before the user acted (resolved by a user action, not autopilot)
   const durations = events
-    .filter(e => e.type === 'crying_spell' && e.resolved && e.resolvedAt && e.resolvedBy !== 'autopilot')
+    .filter(e => e.type === 'crying_spell' && wasActuallyResolved(e) && e.resolvedAt && e.resolvedBy !== 'autopilot')
     .map(e => Math.max(0, Math.round((e.resolvedAt! - e.timestamp) / 60000)))
     .filter(d => d <= 240);
   const recent = dayLogs.slice(-3);

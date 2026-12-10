@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { wasActuallyResolved } from './eventOutcomes';
 import { 
   Baby, 
   BabyState, 
@@ -31,7 +32,7 @@ export function recordTickEvents(newEvents: SimulationEvent[], events: Simulatio
   const recovery = newEvents.find(event => event.type === 'illness_end');
   if (!recovery) return newEvents.length ? [...newEvents, ...events] : events;
   const onset = events.find(event => event.type === 'illness_start' && event.timestamp <= recovery.timestamp);
-  if (!onset || onset.resolved) return [...newEvents, ...events];
+  if (!onset || wasActuallyResolved(onset)) return [...newEvents, ...events];
   return [...newEvents, ...events.map(event => event.id === onset.id
     ? { ...event, resolved: true, resolvedAt: recovery.timestamp, resolvedBy: 'system' as const }
     : event)];
@@ -940,7 +941,7 @@ export class SimulationEngine {
 
     // 5. Responsiveness Rate
     const totalEvents = events.length;
-    const resolvedEvents = events.filter(e => e.resolved).length;
+    const resolvedEvents = events.filter(wasActuallyResolved).length;
     const responsivenessRate = totalEvents > 0 ? Math.round((resolvedEvents / totalEvents) * 100) : 100;
 
     // 6. Overall Care Score
@@ -959,7 +960,7 @@ export class SimulationEngine {
       overallCareScore: Math.min(100, Math.max(0, overall)),
       responsivenessRatePercent: responsivenessRate,
       totalInteractions: actionRecords.length,
-      nighttimeWakingsHandled: events.filter(e => (e.type === 'night_waking' || e.type === 'sleep_regression') && e.resolved).length
+      nighttimeWakingsHandled: events.filter(e => (e.type === 'night_waking' || e.type === 'sleep_regression') && wasActuallyResolved(e)).length
     };
   }
 }

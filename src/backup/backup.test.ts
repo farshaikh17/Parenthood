@@ -91,6 +91,18 @@ describe('Parenthood save file', () => {
     expect(repo.getItem(RESTORE_KEY)).toBe(before);
   });
 
+  it('commits the first full save without touching legacy keys on a refused write', () => {
+    const repo = storage();
+    const contents = fixture();
+    repo.setItem('parenthood_baby', JSON.stringify(contents.baby));
+    const previousBaby = repo.getItem('parenthood_baby');
+    repo.setItem.mockImplementationOnce(() => { throw new DOMException('Storage full', 'QuotaExceededError'); });
+    expect(() => writeRestoredSave(repo, null, contents)).toThrow(/Storage full/);
+    expect(repo.getItem(RESTORE_KEY)).toBeNull();
+    expect(repo.getItem('parenthood_baby')).toBe(previousBaby);
+    expect(decodeBackup(writeRestoredSave(repo, null, contents))).toEqual(contents);
+  });
+
   it('does not overwrite a newer restored session from another tab', () => {
     const repo = storage();
     const save = fixture();

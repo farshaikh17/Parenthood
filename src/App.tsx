@@ -26,11 +26,11 @@ import { recordTickEvents, SimulationEngine } from './simulation/engine';
 import { runAwayCatchup } from './simulation/autopilot';
 import { getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
 import { autoJournalEntry } from './simulation/report';
+import { acknowledgeEvent, applyCareEventOutcomes } from './simulation/eventOutcomes';
 import { accumulateAction, accumulateTickAcrossDays } from './simulation/dayLog';
 import { Disclaimer } from './components/Disclaimer';
 import { 
   loadSavedAppData, 
-  saveAppData, 
   resetAppStorage, 
   getDefaultSettings,
   normalizeSimulationTiming,
@@ -148,8 +148,8 @@ export default function App() {
     userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs,
   };
 
-  // A restored journey uses a single key so a quota failure cannot write half a save.
-  // Original local saves keep their existing format and migration support.
+  // Commit one complete playable journey before removing any old keys. Loading can
+  // still read the previous format when this first write is denied or interrupted.
   useEffect(() => {
     if (restoredUnreadable.current || !baby || !babyState || !userProfile?.onboardingCompleted) return;
     const save: AppSavedData = {
@@ -165,18 +165,16 @@ export default function App() {
       dayLogs,
     };
     try {
-      if (restoredRawRef.current !== null) {
-        if (localStorage.getItem(RESTORE_KEY) !== restoredRawRef.current) {
-          setSaveWarning('The saved simulation changed in another tab. Reload to continue from that save.');
-          return;
-        }
-        restoredRawRef.current = writeRestoredSave(localStorage, restoredRawRef.current, save);
-      } else {
-        if (localStorage.getItem(RESTORE_KEY) !== null) {
-          setSaveWarning('A backup was restored in another tab. Reload to continue from that save.');
-          return;
-        }
-        if (!saveAppData(save)) throw new Error('Local storage refused the save.');
+      const previous = restoredRawRef.current;
+      if (localStorage.getItem(RESTORE_KEY) !== previous) {
+        setSaveWarning('The saved simulation changed in another tab. Reload to continue from that save.');
+        return;
+      }
+      restoredRawRef.current = writeRestoredSave(localStorage, previous, save);
+      if (previous === null) {
+        // Each removal is safe after the commit; if cleanup is interrupted the
+        // one-key snapshot remains authoritative. Reset removes either format.
+        try { resetAppStorage(); } catch { /* Keep the committed snapshot. */ }
       }
       setSaveWarning('');
     } catch {
@@ -403,15 +401,7 @@ export default function App() {
     setActionRecords(prev => [result.record, ...prev]);
     setDayLogs(prev => accumulateAction(prev, getCareDayNumber(baby, settings), result.record));
 
-    // Resolve active crying events if comforted or fed
-    if (actionType === 'feed' || actionType === 'cuddle' || actionType === 'rock' || actionType === 'change_diaper' || actionType === 'burp' || actionType === 'put_to_sleep') {
-      setEvents(prev => prev.map(e => {
-        if (!e.resolved && (e.type === 'crying_spell' || e.type === 'hunger_cue' || e.type === 'diaper_blowout' || e.type === 'evening_fussiness' || e.type === 'night_waking' || e.type === 'sleep_regression')) {
-          return { ...e, resolved: true, resolvedAt: settings.simulatedTimeMs, resolvedBy: 'user' as const };
-        }
-        return e;
-      }));
-    }
+    setEvents(prev => applyCareEventOutcomes(prev, babyState, result.nextState, result.record));
 
     setFeedback({
       text: result.feedbackMessage,
@@ -428,7 +418,7 @@ export default function App() {
 
   // Resolve Event
   const handleResolveEvent = (eventId: string) => {
-    setEvents(prev => prev.map(e => e.id === eventId ? { ...e, resolved: true, resolvedAt: settings.simulatedTimeMs, resolvedBy: 'user' as const } : e));
+    setEvents(prev => prev.map(e => e.id === eventId ? acknowledgeEvent(e) : e));
   };
 
   const handleExportBackup = () => {
