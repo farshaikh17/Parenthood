@@ -153,7 +153,8 @@ export function decodeBackup(json: string, enforceFileLimit = true): AppSavedDat
       data.settings.simulatedTimeMs < data.baby.birthTimestamp ||
       data.settings.compressionSchedule.some((row, i, rows) => i > 0 && row.untilAgeDays <= rows[i - 1].untilAgeDays) ||
       Object.keys(data.babyState.caregiverEffectiveness ?? {}).some(key => !parents.has(key) && key !== 'autopilot') ||
-      new Set(data.dayLogs.map(row => row.dayNumber)).size !== data.dayLogs.length) {
+      new Set(data.dayLogs.map(row => row.dayNumber)).size !== data.dayLogs.length ||
+      data.dayLogs.some(row => !Number.isInteger(row.parentStressSamples) || row.parentStressSum > 100 * row.parentStressSamples)) {
     throw new Error('This backup has conflicting caregiver, timeline or settings data.');
   }
   return { ...data, settings: normalizeSimulationTiming(data.settings) };
@@ -186,6 +187,9 @@ export function persistRestore(storage: Pick<Storage, 'setItem'>, data: AppSaved
 export function writeRestoredSave(storage: Pick<Storage, 'getItem' | 'setItem'>, previous: string, data: AppSavedData): string {
   if (storage.getItem(RESTORE_KEY) !== previous) throw new Error('This simulation changed in another tab. Export this copy if needed, then reload before playing.');
   const raw = JSON.stringify({ format: FORMAT, version: VERSION, data: compactSave(data) });
+  // A browser accepting the write is not enough: keep the prior durable snapshot if
+  // current in-memory data cannot be reopened by this version of the app.
+  decodeBackup(raw, false);
   storage.setItem(RESTORE_KEY, raw);
   return raw;
 }

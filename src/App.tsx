@@ -26,7 +26,7 @@ import { recordTickEvents, SimulationEngine } from './simulation/engine';
 import { runAwayCatchup } from './simulation/autopilot';
 import { getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
 import { autoJournalEntry } from './simulation/report';
-import { accumulateAction, accumulateTick } from './simulation/dayLog';
+import { accumulateAction, accumulateTickAcrossDays } from './simulation/dayLog';
 import { Disclaimer } from './components/Disclaimer';
 import { 
   loadSavedAppData, 
@@ -151,7 +151,7 @@ export default function App() {
   // A restored journey uses a single key so a quota failure cannot write half a save.
   // Original local saves keep their existing format and migration support.
   useEffect(() => {
-    if (restoredUnreadable.current) return;
+    if (restoredUnreadable.current || !baby || !babyState || !userProfile?.onboardingCompleted) return;
     const save: AppSavedData = {
       userProfile,
       baby,
@@ -221,8 +221,7 @@ export default function App() {
         milestones
       );
 
-      const tickDay = Math.max(0, Math.floor((settings.simulatedTimeMs + deltaSimMs - baby.birthTimestamp) / 86400000));
-      setDayLogs(prev => accumulateTick(prev, tickDay, babyState, result.nextState, deltaSimMs / 60000, result.nextParents, result.newEvents));
+      setDayLogs(prev => accumulateTickAcrossDays(prev, baby.birthTimestamp, settings.simulatedTimeMs, deltaSimMs, babyState, result.nextState, result.nextParents, result.newEvents));
 
       setBaby(result.nextBaby);
       setBabyState(result.nextState);
@@ -504,6 +503,11 @@ export default function App() {
 
   const isMainScreen = ['dashboard', 'needs_status', 'parent_status', 'event_history', 'journal', 'settings'].includes(currentScreen);
 
+  // Keep the draft fields mounted until onboarding ends, but only render the
+  // active step into the visible/focusable layout. Persistence still starts at Meet.
+  const isOnboardingFlow = !baby && ['welcome', 'onboarding', 'parent_profile', 'difficulty_select', 'create_baby'].includes(currentScreen);
+  const introPanel = 'flex min-h-0 flex-1 flex-col';
+
   return (
     <AppShell>
       {saveWarning && <p role="alert" className="px-4 py-2 text-xs text-amber-100 bg-amber-950">{saveWarning}</p>}
@@ -536,34 +540,35 @@ export default function App() {
           </div>
         )}
 
-        {currentScreen === 'onboarding' && (
-          <OnboardingScreen
-            onNext={handleOnboardingStep1}
-            onBack={() => setCurrentScreen('welcome')}
-          />
-        )}
-
-        {currentScreen === 'parent_profile' && userProfile && (
-          <ParentProfileScreen
-            householdType={userProfile.householdType}
-            onNext={handleOnboardingStep2}
-            onBack={() => setCurrentScreen('onboarding')}
-          />
-        )}
-
-        {currentScreen === 'difficulty_select' && (
-          <DifficultyScreen
-            onNext={handleOnboardingStep3}
-            onBack={() => setCurrentScreen('parent_profile')}
-          />
-        )}
-
-        {currentScreen === 'create_baby' && (
-          <CreateBabyScreen
-            unitSystem={settings.unitSystem}
-            onComplete={handleBabyCreation}
-            onBack={() => setCurrentScreen('difficulty_select')}
-          />
+        {isOnboardingFlow && (
+          <>
+            <div className={currentScreen === 'onboarding' ? introPanel : 'hidden'}>
+              <OnboardingScreen
+                onNext={handleOnboardingStep1}
+                onBack={() => setCurrentScreen('welcome')}
+              />
+            </div>
+            <div className={currentScreen === 'parent_profile' ? introPanel : 'hidden'}>
+              <ParentProfileScreen
+                householdType={userProfile?.householdType ?? 'two_parent'}
+                onNext={handleOnboardingStep2}
+                onBack={() => setCurrentScreen('onboarding')}
+              />
+            </div>
+            <div className={currentScreen === 'difficulty_select' ? introPanel : 'hidden'}>
+              <DifficultyScreen
+                onNext={handleOnboardingStep3}
+                onBack={() => setCurrentScreen('parent_profile')}
+              />
+            </div>
+            <div className={currentScreen === 'create_baby' ? introPanel : 'hidden'}>
+              <CreateBabyScreen
+                unitSystem={settings.unitSystem}
+                onComplete={handleBabyCreation}
+                onBack={() => setCurrentScreen('difficulty_select')}
+              />
+            </div>
+          </>
         )}
 
         {currentScreen === 'dashboard' && baby && babyState && userProfile && (

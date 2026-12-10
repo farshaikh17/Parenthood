@@ -100,6 +100,27 @@ describe('Parenthood save file', () => {
     expect(repo.getItem(RESTORE_KEY)).toBe(latest);
   });
 
+  it('rejects day logs whose automatic journal would make the restored slot unreadable', () => {
+    const save = fixture();
+    save.settings.simulatedTimeMs += day;
+    save.dayLogs = [{ ...getDayLog([], 0), parentStressSum: 1000, parentStressSamples: 1 }];
+    const raw = JSON.stringify({ format: 'parenthood-backup', version: 1, data: save });
+    expect(() => decodeBackup(raw)).toThrow(/invalid data|conflicting/);
+  });
+
+  it('preserves the previous readable snapshot if an autosave cannot be reopened', () => {
+    const repo = storage();
+    const save = fixture();
+    const old = persistRestore(repo, save, start).raw;
+    const invalid = autoJournalEntry(save.baby!, 0, {
+      ...getDayLog([], 0), parentStressSum: 1000, parentStressSamples: 1,
+    }, start, [], []);
+    expect(invalid.stats.avgParentStress).toBe(1000);
+    expect(() => writeRestoredSave(repo, old, { ...save, journalEntries: [invalid] })).toThrow(/invalid data/);
+    expect(repo.getItem(RESTORE_KEY)).toBe(old);
+    expect(decodeBackup(repo.getItem(RESTORE_KEY))).toEqual(save);
+  });
+
   it('cannot restore hidden developer speed or pause when Developer mode is off', () => {
     const save = fixture();
     save.settings.timeSpeed = 300;
