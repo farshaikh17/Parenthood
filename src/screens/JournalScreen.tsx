@@ -178,7 +178,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                   </p>
 
                   {entry.parentNotes && (
-                    <div className="text-[11px] text-stone-300">
+                    <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[11px] text-stone-300">
                       <span className="text-teal-400 font-medium">Parent Note: </span>
                       {entry.parentNotes}
                     </div>
