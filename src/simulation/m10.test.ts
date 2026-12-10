@@ -27,11 +27,21 @@ describe('M10 — six-month completion and story', () => {
     expect(text).toContain('Leo');
     expect(text).not.toContain('old old');
     expect(text).toContain(`${report.totals.feeds} feeds`);
-    expect(text).toContain(`${report.totals.diaperChanges} nappies`);
+    expect(text).toContain(`${report.totals.diaperChanges} nappy changes`);
     expect(text.toLowerCase()).not.toMatch(/score|rating|verdict|well done|you failed/);
     expect(text).toContain('Real babies vary');
     // paragraphs, not a wall of text
     expect(story.length).toBeGreaterThanOrEqual(2);
+  });
+  it('separates simulated care from player actions and describes logged days accurately', () => {
+    const baby = createMockBaby({ developmentalAgeDays: 200 });
+    const log = { ...dayLog(44), feeds: 1, diaperChanges: 1, nightWakings: 0, autopilotActions: 2, userActions: 0 };
+    const report = buildJourneyReport(baby, createMockState(), createMockParents(), null, [], [], [log], INITIAL_MILESTONES);
+    const text = buildFactualStory(report)[0];
+    expect(text).toContain('Across 1 day with records');
+    expect(text).toContain('logged 1 feed, 1 nappy change, and 0 night wakings');
+    expect(text).toContain('Player care actions: 0. Simulated caregiver actions: 2.');
+    expect(text).not.toMatch(/you gave|you changed|first six months/);
   });
   it('report totals equal the sum of the day logs', () => {
     const baby = createMockBaby({ developmentalAgeDays: 182 });

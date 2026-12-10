@@ -6,17 +6,18 @@
 import { JourneyReport } from './report';
 
 /**
- * THE SIX-MONTH STORY — deterministic version.
- * Written entirely from the JourneyReport (which is computed from records), so it works
- * offline and with no AI key. When the AI is available it may retell this more warmly,
- * but it is given the same facts and nothing else.
+ * The journey story is computed from the retained local records and works offline.
  */
 export function buildFactualStory(r: JourneyReport): string[] {
   const p: string[] = [];
+  const { totals, careDays } = r;
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   p.push(
-    `${r.babyName} is ${r.developmentalAgeLabel}. Over ${r.careDays} days of caring you gave ${r.totals.feeds} feeds, ` +
-    `changed ${r.totals.diaperChanges} nappies, and were there for ${r.totals.nightWakings} night wakings. ` +
-    `${r.babyName} slept about ${r.totals.sleepHours} hours and cried for about ${r.totals.cryingHours} hours of it.`
+    `${r.babyName} is ${r.developmentalAgeLabel} in the simulation. Across ${count(careDays, 'day', 'days')} with records, ` +
+    `the simulation logged ${count(totals.feeds, 'feed', 'feeds')}, ${count(totals.diaperChanges, 'nappy change', 'nappy changes')}, ` +
+    `and ${count(totals.nightWakings, 'night waking', 'night wakings')}. ` +
+    `Player care actions: ${totals.userActions}. Simulated caregiver actions: ${totals.autopilotActions}. ` +
+    `${r.babyName} slept about ${count(totals.sleepHours, 'hour', 'hours')} and cried for about ${count(totals.cryingHours, 'hour', 'hours')} of that recorded time.`
   );
   if (r.milestonesReached.length) {
     p.push(`Along the way: ${r.milestonesReached.join(', ').toLowerCase()}.`);
@@ -24,7 +25,7 @@ export function buildFactualStory(r: JourneyReport): string[] {
   if (r.memory.length) p.push(r.memory.join(' '));
   if (r.strengths.length) p.push(`What went well — ${r.strengths.join(' ')}`);
   if (r.challenges.length) p.push(`What was hard — ${r.challenges.join(' ')}`);
-  if (r.patterns.length) p.push(`Patterns worth knowing about yourself — ${r.patterns.join(' ')}`);
+  if (r.patterns.length) p.push(`Patterns in this simulation — ${r.patterns.join(' ')}`);
   p.push(
     'None of this is a grade. The simulation compressed six months into weeks and left out most of what makes real ' +
     'babies hard and wonderful. What it can show is how it felt to be needed at 3 am, to hand over, to come back. ' +
