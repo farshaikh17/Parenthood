@@ -25,7 +25,7 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!primaryName.trim()) return;
+    if (!primaryName.trim() || (householdType === 'two_parent' && !partnerName.trim())) return;
 
     const parents: Parent[] = [
       {
@@ -93,6 +93,8 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
               id="parent-name"
               type="text"
               required
+              pattern={'.*\\S.*'}
+              title="Enter a name, not only spaces."
               value={primaryName}
               onChange={(e) => setPrimaryName(e.target.value)}
               placeholder="e.g. Alex"
@@ -130,6 +132,8 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
                 id="partner-name"
                 type="text"
                 required
+                pattern={'.*\\S.*'}
+                title="Enter a name, not only spaces."
                 value={partnerName}
                 onChange={(e) => setPartnerName(e.target.value)}
                 placeholder="e.g. Jordan"

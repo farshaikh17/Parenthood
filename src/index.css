@@ -13,6 +13,7 @@ body {
   min-height: 100dvh;
 }
 .app-column {
+  overflow-wrap: anywhere;
   min-height: 100dvh;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);

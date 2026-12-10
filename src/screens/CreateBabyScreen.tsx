@@ -81,6 +81,8 @@ export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, 
               id="baby-name"
               type="text"
               required
+              pattern={'.*\\S.*'}
+              title="Enter a name, not only spaces."
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Emma, Noah, Maya"
