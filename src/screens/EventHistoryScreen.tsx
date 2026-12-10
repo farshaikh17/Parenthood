@@ -76,7 +76,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
   ].sort((a, b) => b.timestamp - a.timestamp);
 
   return (
-    <div className="flex-1 p-4 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
+    <div className="w-full max-w-4xl mx-auto min-h-0 flex-1 p-4 md:p-6 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
       
       {/* Top Banner */}
       <div className="p-4 rounded-3xl bg-gradient-to-r from-stone-800/80 to-stone-900/90 border border-stone-700/60 shadow-lg flex items-center justify-between">

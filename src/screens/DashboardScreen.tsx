@@ -153,7 +153,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const preferred = userProfile.householdType === 'two_parent' ? preferredCaregiver(babyState, parents) : null;
 
   return (
-    <div className="flex-1 p-4 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
+    <div className="w-full max-w-[76rem] mx-auto min-h-0 flex-1 p-4 md:p-5 lg:p-6 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
       
       {/* Simulation Banner & Active Parent Bar */}
       <div className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-stone-800/40 border border-stone-700/60 text-xs">
@@ -215,6 +215,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
       )}
 
+      <div className="grid items-start grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* Main Baby Hero Card */}
       <div className="p-5 rounded-3xl bg-gradient-to-b from-stone-800/70 to-stone-900/90 border border-stone-700/60 shadow-xl space-y-4 relative overflow-hidden">
         <div className="flex items-start justify-between">
@@ -250,7 +251,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
 
         {/* Animated Baby State Representation */}
-        <div className="py-3 flex flex-col items-center justify-center text-center space-y-2">
+        <div className="parenthood-baby-mood py-3 flex flex-col items-center justify-center text-center space-y-2">
           <div 
             onClick={() => {
               if (babyState.mood === 'playful' || babyState.mood === 'quiet_alert') {
@@ -259,7 +260,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 soundFx.playHeartbeat();
               }
             }}
-            className="w-24 h-24 rounded-full bg-stone-800/80 border-2 border-stone-700 flex items-center justify-center text-5xl shadow-inner cursor-pointer hover:scale-105 transition-transform"
+            className="parenthood-baby-avatar w-24 h-24 shrink-0 rounded-full bg-stone-800/80 border-2 border-stone-700 flex items-center justify-center text-5xl shadow-inner cursor-pointer hover:scale-105 transition-transform"
             title="Tap baby for gentle sound interaction"
           >
             {moodInfo.avatarEmoji}
@@ -388,8 +389,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         </div>
       </div>
 
+      <div className="min-w-0 space-y-4">
       {/* Quick Action Matrix (The core caregiving controls) */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 md:border md:border-stone-800 md:rounded-3xl md:p-3 lg:p-4 md:bg-stone-950/30">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-stone-200 tracking-wide uppercase">
             Caregiving Actions
@@ -399,7 +401,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 md:grid-cols-3 xl:grid-cols-4 gap-2 [&>button]:min-w-0 [&>button]:px-1">
           
           <button
             onClick={() => onOpenActionModal('feed')}
@@ -507,6 +509,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <ChevronRight className="w-4 h-4 text-stone-500" />
       </div>
 
+      </div>
+      </div>
     </div>
   );
 };
