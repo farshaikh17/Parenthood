@@ -690,7 +690,7 @@ export default function App() {
       )}
 
       {/* Night alert overlay (M7) */}
-      {nightAlert && baby && babyState && !babyState.isSleeping && (
+      {nightAlert && !activeActionModal && baby && babyState && !babyState.isSleeping && (
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}
