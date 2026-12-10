@@ -27,3 +27,14 @@ button, [role="button"] { touch-action: manipulation; }
 @media (max-width: 639px) {
   input[type="text"], input[type="number"], textarea, select { font-size: 16px; }
 }
+
+/* Keep functional progress and alerts visible without decorative movement. */
+@media (prefers-reduced-motion: reduce) {
+  .app-viewport *,
+  .app-viewport *::before,
+  .app-viewport *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
