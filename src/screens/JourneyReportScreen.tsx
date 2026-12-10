@@ -50,7 +50,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
       <div className="p-5 rounded-3xl bg-gradient-to-br from-teal-950/70 to-stone-900 border border-teal-800/40 text-center space-y-1">
         <Sparkles className="w-6 h-6 text-teal-300 mx-auto" />
         <h1 className="text-xl font-bold">Six months together</h1>
-        <p className="text-xs text-stone-300">{baby.name} • {report.developmentalAgeLabel} • {report.careDays} days of care</p>
+        <p className="text-xs text-stone-300">{baby.name} • {report.developmentalAgeLabel} • {report.careDays} {report.careDays === 1 ? 'day' : 'days'} with records</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -65,7 +65,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
             <BookOpen className="w-4 h-4 text-teal-400" />
-            <span>The story of {baby.name}'s first six months</span>
+            <span>{baby.name}'s journey so far</span>
           </div>
         </div>
         {factualStory.map((para, i) => (
