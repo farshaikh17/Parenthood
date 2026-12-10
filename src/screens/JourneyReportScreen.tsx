@@ -130,7 +130,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
         >
           {confirmReset ? 'Yes — delete everything and start a new journey' : 'Start again with a new baby'}
         </button>
-        {confirmReset && <p className="text-[10px] text-amber-200">This deletes {baby.name}, the timeline and the journal from this phone (and the shared copy stops updating). There is no undo.</p>}
+        {confirmReset && <p className="text-[10px] text-amber-200">This deletes {baby.name}, the timeline and the journal from this browser. Downloaded backups won’t be deleted. There is no undo.</p>}
       </div>
 
       <p className="text-[10px] text-stone-500 text-center pb-4">Scores and summaries are reflective tools, not a verdict on you as a future parent.</p>
