@@ -499,8 +499,10 @@ export default function App() {
   const introPanel = 'flex min-h-0 flex-1 flex-col';
 
   return (
-    <AppShell>
+    <AppShell workspace={!isOnboardingFlow}>
       {saveWarning && <p role="alert" className="px-4 py-2 text-xs text-amber-100 bg-amber-950">{saveWarning}</p>}
+      <div className={`parenthood-layout ${isMainScreen ? 'parenthood-layout--navigation' : ''}`}>
+        <div className="parenthood-workspace min-w-0 min-h-0 flex flex-col">
       {/* Top App Bar for Main Simulation Screens */}
       {isMainScreen && (
         <TopAppBar
@@ -520,7 +522,7 @@ export default function App() {
       )}
 
       {/* Screen Router */}
-      <main className="flex-1 flex flex-col overflow-hidden">
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
           <div className="flex-1 flex flex-col overflow-y-auto">
             <WelcomeScreen onStart={() => setCurrentScreen('onboarding')} />
@@ -657,6 +659,7 @@ export default function App() {
         </button>
       )}
       {isMainScreen && <Disclaimer />}
+        </div>
 
       {/* Bottom Navigation Bar for Main Simulation Screens */}
       {isMainScreen && (
@@ -668,6 +671,8 @@ export default function App() {
           onUpdateSettings={updateSettings}
         />
       )}
+
+      </div>
 
       {/* Interactive Action Modal */}
       {baby && babyState && userProfile && (
@@ -699,7 +704,7 @@ export default function App() {
       {feedback && (
         <div
           onClick={() => setFeedback(null)}
-          className={`absolute left-3 right-3 bottom-24 z-40 p-3 rounded-2xl border text-xs leading-relaxed shadow-xl cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200 ${
+          className={`absolute left-3 right-3 bottom-24 lg:bottom-12 lg:left-auto lg:max-w-sm z-40 p-3 rounded-2xl border text-xs leading-relaxed shadow-xl cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200 ${
             feedback.tone === 'good' ? 'bg-teal-950/95 border-teal-700 text-teal-100'
             : feedback.tone === 'bad' ? 'bg-rose-950/95 border-rose-800 text-rose-100'
             : 'bg-stone-800/95 border-stone-600 text-stone-100'

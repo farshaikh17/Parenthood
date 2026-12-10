@@ -12,7 +12,7 @@ interface WelcomeScreenProps {
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
   return (
-    <div className="flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-stone-900 via-stone-900 to-stone-950 text-stone-100 animate-in fade-in duration-300">
+    <div className="flex-1 flex flex-col justify-between p-6 md:p-8 lg:px-12 bg-gradient-to-b from-stone-900 via-stone-900 to-stone-950 text-stone-100 animate-in fade-in duration-300">
       {/* Top Brand Tag */}
       <div className="pt-4 text-center space-y-2">
         <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-teal-950/70 border border-teal-800/60 text-teal-300 text-xs font-medium">
@@ -23,12 +23,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
           Parenthood
         </h1>
         <p className="text-sm font-medium text-amber-200/90 tracking-wide">
-          Experience parenthood before you become a parent.
+          Explore the daily demands of caring for a newborn.
         </p>
       </div>
 
       {/* Center Emotional & Philosophical Pillars */}
-      <div className="space-y-3 py-6">
+      <div className="space-y-3 py-6 md:w-full md:max-w-2xl md:mx-auto">
         <div className="p-3.5 rounded-2xl bg-stone-800/40 border border-stone-700/50 flex items-start space-x-3">
           <div className="p-2 rounded-xl bg-teal-950 text-teal-400 border border-teal-800/60 shrink-0">
             <HeartHandshake className="w-4 h-4" />
@@ -36,7 +36,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
           <div className="text-xs space-y-0.5">
             <h2 className="font-semibold text-stone-200 text-xs">A baby that keeps going</h2>
             <p className="text-stone-400 leading-relaxed">
-              Not a game. Care happens in real time — feeds are hours apart, night is your night — and the baby keeps living while the app is closed. Six months of development fit into about six to eight real weeks.
+              Care unfolds in simulated real time. When you return, the app catches up on the time you were away. Your journey stays saved in this browser.
             </p>
           </div>
         </div>
@@ -67,7 +67,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
       </div>
 
       {/* Bottom CTA */}
-      <div className="space-y-3 pb-2">
+      <div className="space-y-3 pb-2 md:w-full md:max-w-md md:mx-auto">
         <button
           onClick={onStart}
           className="w-full py-3.5 px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 active:bg-teal-700 text-white font-semibold text-sm transition-all shadow-lg shadow-teal-950/50 flex items-center justify-center space-x-2"
