@@ -94,3 +94,15 @@ test('privacy and support are public static content and available offline under 
   assert.match(notice, /does not describe any future Android package/);
   assert.equal(h.actions.network, 0);
 });
+
+test('the public share card ships with truthful metadata and stays out of the offline cache', async () => {
+  const root = 'https://farshaikh17.github.io/Parenthood/';
+  assert.ok(html.includes(`rel="canonical" href="${root}"`));
+  assert.ok(html.includes(`property="og:image" content="${root}parenthood-preview.jpg"`));
+  assert.match(html, /property="og:image:alt" content="[^"]+"/);
+  assert.match(html, /offline access after the first visit/);
+  const card = await readFile(new URL('parenthood-preview.jpg', dist));
+  assert.equal(card.readUInt16BE(0), 0xffd8);
+  assert.ok(card.length < 180000, 'share card stays lightweight');
+  assert.ok(!worker.includes('parenthood-preview.jpg'), 'no added offline cache download');
+});
