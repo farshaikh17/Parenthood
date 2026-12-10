@@ -43,8 +43,9 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
   if (!deferredPrompt) return 'unavailable';
   const p = deferredPrompt;
   deferredPrompt = null;
+  listeners.forEach(l => l());
   try {
-    p.prompt();
+    await p.prompt();
     const choice = await p.userChoice;
     return choice?.outcome === 'accepted' ? 'accepted' : 'dismissed';
   } catch { return 'unavailable'; }
