@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { wasActuallyResolved } from './eventOutcomes';
 import { Baby, BabyState, CareActionRecord, DayLog, JournalEntry, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
 import { summarizeDay } from './dayLog';
 import { buildMemorySummary, memoryToSentences } from './memory';
@@ -96,7 +97,7 @@ export function buildJourneyReport(
   const challenges: string[] = [];
   const patterns: string[] = [];
 
-  const cryDurations = events.filter(e => e.type === 'crying_spell' && e.resolved && e.resolvedAt && e.resolvedBy !== 'autopilot').map(e => (e.resolvedAt! - e.timestamp) / 60000);
+  const cryDurations = events.filter(e => e.type === 'crying_spell' && wasActuallyResolved(e) && e.resolvedAt && e.resolvedBy !== 'autopilot').map(e => (e.resolvedAt! - e.timestamp) / 60000);
   const avgResp = cryDurations.length >= 3 ? cryDurations.reduce((s, d) => s + d, 0) / cryDurations.length : null;
   if (avgResp !== null && avgResp <= 10) strengths.push(`Crying was usually answered within about ${Math.round(avgResp)} minutes.`);
   if (avgResp !== null && avgResp > 25) challenges.push(`Crying spells often ran ${Math.round(avgResp)} minutes or more before a response.`);

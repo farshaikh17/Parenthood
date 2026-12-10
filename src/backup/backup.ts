@@ -28,10 +28,12 @@ const percent = num(0, 100);
 const bool: Check = x => typeof x === 'boolean';
 const oneOf = (...values: string[]): Check => x => typeof x === 'string' && values.includes(x);
 const array = (check: Check, max: number): Check => x => Array.isArray(x) && x.length <= max && x.every(check);
-const shape = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check =>
-  x => record(x) &&
-    Object.entries(required).every(([key, check]) => Object.hasOwn(x, key) && check(x[key])) &&
+const shape = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
+  const entries = Object.entries(required);
+  return x => record(x) &&
+    entries.every(([key, check]) => Object.hasOwn(x, key) && check(x[key])) &&
     Object.keys(x).every(key => Object.hasOwn(required, key) || (Object.hasOwn(optional, key) && optional[key](x[key])));
+};
 
 const parent = shape({
   id, name: str(), role: oneOf('primary', 'secondary', 'solo'),
@@ -183,8 +185,8 @@ export function persistRestore(storage: Pick<Storage, 'setItem'>, data: AppSaved
   return { data: restored, raw: incoming };
 }
 
-/** Used only for journeys restored from a file; old journeys keep their original storage path. */
-export function writeRestoredSave(storage: Pick<Storage, 'getItem' | 'setItem'>, previous: string, data: AppSavedData): string {
+/** Writes a playable local snapshot; null means first save or migration from older keys. */
+export function writeRestoredSave(storage: Pick<Storage, 'getItem' | 'setItem'>, previous: string | null, data: AppSavedData): string {
   if (storage.getItem(RESTORE_KEY) !== previous) throw new Error('This simulation changed in another tab. Export this copy if needed, then reload before playing.');
   const raw = JSON.stringify({ format: FORMAT, version: VERSION, data: compactSave(data) });
   // A browser accepting the write is not enough: keep the prior durable snapshot if

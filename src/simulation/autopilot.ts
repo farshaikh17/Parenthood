@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { SimulationEngine, makeId, recordTickEvents } from './engine';
 import { accumulateAction, accumulateTickAcrossDays } from './dayLog';
+import { applyCareEventOutcomes } from './eventOutcomes';
 import { EVENT_NOTES } from '../content/copy';
 import { isNighttimeHour } from './engine';
 import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE } from './clock';
@@ -147,6 +148,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     if (!action) continue;
 
     const applied = SimulationEngine.applyAction(action, baby, state, parents, activeParentId, settings, params, { source: 'autopilot' });
+    events = applyCareEventOutcomes(events, state, applied.nextState, applied.record);
     state = applied.nextState;
     parents = applied.nextParents;
     baby = applied.nextBaby;
@@ -162,6 +164,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     if (action === 'feed') {
       if (state.gasDiscomfort > 35) {
         const burped = SimulationEngine.applyAction('burp', baby, state, parents, activeParentId, settings, {}, { source: 'autopilot' });
+        events = applyCareEventOutcomes(events, state, burped.nextState, burped.record);
         state = burped.nextState;
         parents = burped.nextParents;
         actions = [burped.record, ...actions];
@@ -171,6 +174,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
       const nightNow = isNighttimeHour(new Date(settings.simulatedTimeMs).getHours(), settings);
       if (!state.isSleeping && (state.sleepiness > 50 || nightNow)) {
         const settled = SimulationEngine.applyAction('cuddle', baby, state, parents, activeParentId, settings, {}, { source: 'autopilot' });
+        events = applyCareEventOutcomes(events, state, settled.nextState, settled.record);
         state = settled.nextState;
         parents = settled.nextParents;
         actions = [settled.record, ...actions];
@@ -178,13 +182,6 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
         summary.settles++;
       }
     }
-
-    // Autopilot resolves the crying/night events it responded to
-    events = events.map(e =>
-      !e.resolved && (e.type === 'crying_spell' || e.type === 'night_waking' || e.type === 'sleep_regression' || e.type === 'hunger_cue' || e.type === 'evening_fussiness')
-        ? { ...e, resolved: true, resolvedAt: settings.simulatedTimeMs, resolvedBy: 'autopilot' as const }
-        : e
-    );
   }
 
   // Away time costs the household something: modest stress, and in a two-parent

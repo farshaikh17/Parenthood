@@ -198,7 +198,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
               className="px-3 py-1 rounded-xl bg-rose-800 hover:bg-rose-700 text-white text-xs font-semibold flex items-center space-x-1"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Acknowledge & Care</span>
+              <span>Acknowledge alert</span>
             </button>
           </div>
         </div>
