@@ -303,7 +303,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 style={{ width: `${babyState.hunger}%` }}
               />
             </div>
-            <span className="text-[10px] text-stone-500 block">
+            <span className="text-[10px] text-stone-400 block">
               {minutesSinceFeed < 60 ? `${minutesSinceFeed}m ago` : `${Math.floor(minutesSinceFeed / 60)}h ago`}
             </span>
           </div>
@@ -328,7 +328,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 style={{ width: `${babyState.sleepiness}%` }}
               />
             </div>
-            <span className="text-[10px] text-stone-500 block">
+            <span className="text-[10px] text-stone-400 block">
               {babyState.isSleeping ? `Asleep for ${Math.floor(babyState.sleepMinutesElapsed)}m` : `Awake for ${Math.floor(babyState.awakeMinutesElapsed)}m`}
             </span>
           </div>
@@ -351,7 +351,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 style={{ width: `${babyState.comfort}%` }}
               />
             </div>
-            <span className="text-[10px] text-stone-500 block">
+            <span className="text-[10px] text-stone-400 block">
               {babyState.comfort > 60 ? 'Settled' : babyState.comfort > 30 ? 'Unsettled' : 'Distressed'}
             </span>
           </div>
@@ -380,7 +380,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
                 style={{ width: `${Math.max(15, babyState.diaperSoiled)}%` }}
               />
             </div>
-            <span className="text-[10px] text-stone-500 block">
+            <span className="text-[10px] text-stone-400 block">
               {minutesSinceDiaper < 60 ? `${minutesSinceDiaper}m ago` : `${Math.floor(minutesSinceDiaper / 60)}h ago`}
             </span>
           </div>
