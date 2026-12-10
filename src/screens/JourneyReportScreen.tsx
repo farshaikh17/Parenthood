@@ -94,7 +94,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-[10px] text-stone-300">
-              <thead><tr className="text-stone-500 text-left"><th className="pr-2 py-1">Week</th><th className="pr-2">Feeds</th><th className="pr-2">Sleep/day</th><th className="pr-2">Crying/day</th><th className="pr-2">Nights</th></tr></thead>
+              <thead><tr className="text-stone-400 text-left"><th className="pr-2 py-1">Week</th><th className="pr-2">Feeds</th><th className="pr-2">Sleep/day</th><th className="pr-2">Crying/day</th><th className="pr-2">Nights</th></tr></thead>
               <tbody>
                 {report.weeks.map(w => (
                   <tr key={w.weekIndex} className="border-t border-stone-800">
@@ -133,7 +133,7 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
         {confirmReset && <p className="text-[10px] text-amber-200">This deletes {baby.name}, the timeline and the journal from this browser. Downloaded backups won’t be deleted. There is no undo.</p>}
       </div>
 
-      <p className="text-[10px] text-stone-500 text-center pb-4">Scores and summaries are reflective tools, not a verdict on you as a future parent.</p>
+      <p className="text-[10px] text-stone-400 text-center pb-4">Scores and summaries are reflective tools, not a verdict on you as a future parent.</p>
     </div>
   );
 };
