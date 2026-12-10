@@ -15,7 +15,7 @@ import {
   UserProfile
 } from '../types';
 import { SimulationEngine, makeId, recordTickEvents } from './engine';
-import { accumulateAction, accumulateTick } from './dayLog';
+import { accumulateAction, accumulateTickAcrossDays } from './dayLog';
 import { EVENT_NOTES } from '../content/copy';
 import { isNighttimeHour } from './engine';
 import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE } from './clock';
@@ -114,7 +114,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     const deltaMin = delta / 60000;
     const tick = SimulationEngine.tick(baby, state, parents, activeParentId, settings, delta, events, milestones);
     const ageDays = Math.max(0, Math.floor((settings.simulatedTimeMs + delta - baby.birthTimestamp) / 86400000));
-    dayLogs = accumulateTick(dayLogs, ageDays, state, tick.nextState, deltaMin, tick.nextParents, tick.newEvents);
+    dayLogs = accumulateTickAcrossDays(dayLogs, baby.birthTimestamp, settings.simulatedTimeMs, delta, state, tick.nextState, tick.nextParents, tick.newEvents);
     baby = tick.nextBaby;
     state = tick.nextState;
     parents = tick.nextParents;

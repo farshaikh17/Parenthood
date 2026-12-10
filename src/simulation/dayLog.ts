@@ -62,6 +62,41 @@ export function accumulateTick(
   return upsert(logs, log);
 }
 
+/**
+ * Assign duration to each birth-relative care day touched by the tick. A tick
+ * ending exactly at a boundary spends its duration in the preceding day;
+ * point-in-time wake events at that boundary belong to the new day.
+ */
+export function accumulateTickAcrossDays(
+  logs: DayLog[],
+  birthTimestamp: number,
+  startTimestamp: number,
+  deltaMs: number,
+  prevState: BabyState,
+  nextState: BabyState,
+  parents: Parent[],
+  events: SimulationEvent[],
+): DayLog[] {
+  const dayMs = 86_400_000;
+  const endTimestamp = startTimestamp + deltaMs;
+  const eventDay = Math.max(0, Math.floor((endTimestamp - birthTimestamp) / dayMs));
+  let cursor = startTimestamp;
+  while (cursor < endTimestamp) {
+    const day = Math.max(0, Math.floor((cursor - birthTimestamp) / dayMs));
+    const end = Math.min(endTimestamp, birthTimestamp + (day + 1) * dayMs);
+    logs = accumulateTick(logs, day, prevState, nextState, (end - cursor) / 60_000, parents, day === eventDay ? events : []);
+    cursor = end;
+  }
+  if (events.length && endTimestamp === birthTimestamp + eventDay * dayMs) {
+    const nightWakings = events.filter(e => e.type === 'night_waking' || e.type === 'sleep_regression').length;
+    if (nightWakings > 0) {
+      const log = getDayLog(logs, eventDay);
+      logs = upsert(logs, { ...log, nightWakings: log.nightWakings + nightWakings });
+    }
+  }
+  return logs;
+}
+
 /** Called once per caregiving action (user or autopilot). */
 export function accumulateAction(logs: DayLog[], dayNumber: number, record: CareActionRecord): DayLog[] {
   const log = { ...getDayLog(logs, dayNumber) };
