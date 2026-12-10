@@ -107,7 +107,7 @@ export const BottomNavigationBar: React.FC<NavigationProps> = ({
 
   return (
     <nav aria-label="Parenthood screens" className="sticky bottom-0 z-20 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 px-2 py-2">
-      <div className="flex items-center justify-around max-w-lg mx-auto">
+      <div className="grid grid-cols-6 items-stretch max-w-lg mx-auto">
         {navItems.map((item) => {
           const isActive = currentScreen === item.screen;
           const Icon = item.icon;
@@ -118,21 +118,21 @@ export const BottomNavigationBar: React.FC<NavigationProps> = ({
               key={item.screen}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onNavigate(item.screen)}
-              className={`flex flex-col items-center justify-center min-h-11 min-w-11 py-1 px-2 rounded-2xl transition-all relative ${
+              className={`flex flex-col items-center justify-center min-h-11 min-w-0 py-1 rounded-2xl transition-all relative ${
                 isActive 
                   ? 'text-teal-400 font-medium' 
                   : 'text-stone-400 hover:text-stone-200'
               }`}
             >
-              <div className={`p-1 rounded-xl transition-all ${isActive ? 'bg-teal-950/80 text-teal-300' : ''}`}>
+              <div className={`p-0.5 rounded-xl transition-all ${isActive ? 'bg-teal-950/80 text-teal-300' : ''}`}>
                 <Icon className="w-5 h-5" />
               </div>
-              <span className={`text-[10px] mt-0.5 tracking-tight ${isActive ? 'text-teal-300 font-semibold' : 'text-stone-400'}`}>
+              <span className={`max-w-full [overflow-wrap:anywhere] text-center text-[10px] mt-0.5 tracking-tight ${isActive ? 'text-teal-300 font-semibold' : 'text-stone-400'}`}>
                 {item.label}
               </span>
 
               {isHistory && unreadEventsCount > 0 && (
-                <span className="absolute top-0.5 right-2 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center shadow-md animate-pulse">
+                <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center shadow-md animate-pulse">
                   {unreadEventsCount > 9 ? '9+' : unreadEventsCount}
                 </span>
               )}
