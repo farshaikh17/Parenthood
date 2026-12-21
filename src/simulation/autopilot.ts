@@ -88,6 +88,12 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   const cfg = AUTOPILOT_DEFAULTS;
   const autopilotOn = input.settings.awayAutopilotEnabled !== false;
   const activeParentId = input.userProfile?.activeParentId || input.parents[0]?.id || 'parent_primary';
+  const isTwoParent = input.userProfile?.householdType === 'two_parent' && input.parents.length >= 2;
+  // Whoever is actually on duty while the user is away: the partner in a two-parent home, otherwise nobody
+  // (simulated baseline care). The user rests either way, so the tick must not drain them as if they were up.
+  const onDutyParentId = isTwoParent
+    ? (input.parents.find(p => p.id !== activeParentId)?.id ?? activeParentId)
+    : 'autopilot';
 
   let baby = input.baby;
   let state = input.babyState;
@@ -113,7 +119,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   while (processed < totalSimMs) {
     const delta = Math.min(stepMs, totalSimMs - processed);
     const deltaMin = delta / 60000;
-    const tick = SimulationEngine.tick(baby, state, parents, activeParentId, settings, delta, events, milestones);
+    const tick = SimulationEngine.tick(baby, state, parents, onDutyParentId, settings, delta, events, milestones);
     const ageDays = Math.max(0, Math.floor((settings.simulatedTimeMs + delta - baby.birthTimestamp) / 86400000));
     dayLogs = accumulateTickAcrossDays(dayLogs, baby.birthTimestamp, settings.simulatedTimeMs, delta, state, tick.nextState, tick.nextParents, tick.newEvents);
     baby = tick.nextBaby;
@@ -188,7 +194,6 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   // household the partner (not the user) absorbs the energy cost.
   const awayHours = totalSimMs / 3600000;
   const totalAuto = summary.feeds + summary.changes + summary.burps + summary.settles;
-  const isTwoParent = input.userProfile?.householdType === 'two_parent' && parents.length >= 2;
   parents = parents.map(p => {
     const isActive = p.id === activeParentId;
     if (isTwoParent && !isActive) {
@@ -223,7 +228,8 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     resolved: true,
     resolvedAt: settings.simulatedTimeMs
   };
-  events = [summaryEvent, ...events];
+  // A brief tab switch is not an absence worth a timeline entry
+  if (totalSimMs >= 10 * 60 * 1000 || totalAuto > 0) events = [summaryEvent, ...events];
 
   void startSimTime;
   return {

@@ -135,7 +135,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
                 <div className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800">
                   <div className="flex justify-between items-center text-stone-400 mb-1">
                     <span>Sleep Debt</span>
-                    <span className="font-mono font-bold text-amber-300">{p.sleepDebtHours} hrs</span>
+                    <span className="font-mono font-bold text-amber-300">{p.sleepDebtHours.toFixed(1)} hrs</span>
                   </div>
                   <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
                     <div 

@@ -125,6 +125,14 @@ export function cryingPeakMultiplier(ageDays: number, hour: number): number {
   return m;
 }
 
+/** How quickly a soothing (or unsettling) effect fades, in simulated minutes. */
+export const COMFORT_MODIFIER_HALF_LIFE_MINUTES = 10;
+const COMFORT_MODIFIER_LIMIT = 40;
+const clampModifier = (v: number) => Math.max(-COMFORT_MODIFIER_LIMIT, Math.min(COMFORT_MODIFIER_LIMIT, v));
+/** Sleep debt repaid per hour of sleep, and per hour of off-duty daytime rest. */
+export const SLEEP_DEBT_RECOVERY_PER_HOUR_ASLEEP = 0.5;
+export const SLEEP_DEBT_RECOVERY_PER_HOUR_RESTING = 0.15;
+
 export class SimulationEngine {
   /**
    * Helper to derive the developmental stage from baby's age in days.
@@ -250,7 +258,8 @@ export class SimulationEngine {
         nextState.sleepMinutesElapsed = 0;
         nextState.awakeMinutesElapsed = 1;
 
-        if (isNighttime && settings.nighttimeAlertsEnabled !== false) {
+        // Night wakings are always recorded so journals and reports stay factual; the setting only controls the in-app alert.
+        if (isNighttime) {
           const hasRecentUnresolved = existingEvents.some(
             e => (e.type === 'night_waking' || e.type === 'sleep_regression') && !e.resolved && (simTime - e.timestamp) < 30 * 60 * 1000
           );
@@ -372,7 +381,10 @@ export class SimulationEngine {
     const peak = cryingPeakMultiplier(ageDays, currentHour);
     const episodePenalty = (sniffly ? 8 : 0) + (postVaccine ? 8 : 0);
     const totalDistress = (hungerPenalty + solidFoodPenalty + diaperPenalty + gasPenalty + overtiredPenalty) * peak + episodePenalty;
-    nextState.comfort = Math.max(0, Math.min(100, 100 - totalDistress));
+    // Soothing (or an evening fussy spell) shifts comfort for a while, then fades: halves about every 10 simulated minutes.
+    const modifier = (state.comfortModifier ?? 0) * Math.pow(0.5, deltaMinutes / COMFORT_MODIFIER_HALF_LIFE_MINUTES);
+    nextState.comfortModifier = Math.abs(modifier) < 0.5 ? 0 : modifier;
+    nextState.comfort = Math.max(0, Math.min(100, 100 - totalDistress + nextState.comfortModifier));
 
     // 7. Mood is derived from comfort (and, when content, from tiredness/hunger). Never randomised.
     let calculatedMood: BabyMood = 'quiet_alert';
@@ -434,19 +446,24 @@ export class SimulationEngine {
       if (isCurrentActive) {
         energyDelta -= (0.15 * deltaMinutes);
         if (isNighttime && !nextState.isSleeping) {
+          // Up with an awake baby during the night: sleep lost hour for hour
           sleepDebtDelta += (deltaMinutes / 60);
           stressDelta += (0.3 * deltaMinutes);
+        } else if (isNighttime) {
+          // Baby asleep at night: the parent sleeps and slowly pays back debt
+          sleepDebtDelta -= (deltaMinutes / 60) * SLEEP_DEBT_RECOVERY_PER_HOUR_ASLEEP;
         }
       } else {
-        // Non-active partner recovers some energy
+        // Non-active partner recovers some energy, and some sleep when the night is theirs to rest
         energyDelta += (0.25 * deltaMinutes);
+        sleepDebtDelta -= (deltaMinutes / 60) * (isNighttime ? SLEEP_DEBT_RECOVERY_PER_HOUR_ASLEEP : SLEEP_DEBT_RECOVERY_PER_HOUR_RESTING);
       }
 
       return {
         ...p,
         stressLevel: Math.max(0, Math.min(100, p.stressLevel + stressDelta)),
         energy: Math.max(0, Math.min(100, p.energy + energyDelta)),
-        sleepDebtHours: parseFloat(Math.min(24, Math.max(0, p.sleepDebtHours + sleepDebtDelta)).toFixed(1))
+        sleepDebtHours: Math.min(24, Math.max(0, p.sleepDebtHours + sleepDebtDelta))
       };
     });
 
@@ -473,6 +490,7 @@ export class SimulationEngine {
     if (inPeak && isEvening && !nextState.isSleeping && nextState.comfort < 60 && (nextState.lastEveningFussDay ?? -1) !== careDay && Math.random() < 0.06 * deltaMinutes) {
       nextState.lastEveningFussDay = careDay;
       nextState.comfort = Math.max(0, nextState.comfort - 15);
+      nextState.comfortModifier = clampModifier((nextState.comfortModifier ?? 0) - 15);
       newEvents.push({
         id: makeId('evening', simTime), timestamp: simTime, dayNumber: ageDays, type: 'evening_fussiness', source: 'system',
         snapshot: snapshotOf(nextState, simTime, isNighttime, ageDays),
@@ -604,6 +622,8 @@ export class SimulationEngine {
     const stage = SimulationEngine.getDevelopmentalStage(ageDays);
 
     let effectiveness: 'excellent' | 'moderate' | 'ineffective' = 'moderate';
+    // Set when the baby didn't need this: no comfort gain and no reward for the caregiver.
+    let unneeded = false;
     let feedback = '';
     const deltaSummary: any = {};
 
@@ -630,7 +650,15 @@ export class SimulationEngine {
     switch (actionType) {
       case 'feed': {
         // Canonical volume is millilitres. ~30 ml reduces hunger by ~25 points.
-        const feedAmountMl: number = actionParams.amountMl || (baby.currentWeightGrams > 4500 ? 120 : 75);
+        const feedAmountMl: number = Math.max(0, Number(actionParams.amountMl) || (baby.currentWeightGrams > 4500 ? 120 : 75));
+        if (state.hunger < 15) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          nextState.gasDiscomfort = Math.min(100, nextState.gasDiscomfort + 15);
+          feedback = `${baby.name} wasn't hungry, took only a little and turned away. Extra milk can bring up wind.`;
+          deltaSummary.gas = +15;
+          break;
+        }
         const snifflyFeed = nextState.healthState === 'sniffles' && (nextState.healthUntil || 0) > simTime;
         const reduction = Math.min(nextState.hunger, (feedAmountMl / 30) * 25 * (snifflyFeed ? 0.7 : 1));
         nextState.hunger = Math.max(0, nextState.hunger - reduction);
@@ -640,7 +668,8 @@ export class SimulationEngine {
         nextState.comfort = Math.min(100, nextState.comfort + 20);
         
         effectiveness = reduction > 30 ? 'excellent' : 'moderate';
-        feedback = `${baby.name} took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${reduction >= 30 ? ' Hunger eased.' : ' Still seems hungry.'} A burp may be needed.`;
+        const hungerAfter = nextState.hunger;
+        feedback = `${baby.name} took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${hungerAfter > 40 ? ' Still seems hungry.' : ' Hunger eased.'} A burp may be needed.`;
         
         deltaSummary.hunger = -reduction;
         deltaSummary.gas = +25;
@@ -671,6 +700,13 @@ export class SimulationEngine {
       }
 
       case 'burp': {
+        if (state.gasDiscomfort < 10) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          nextState.lastBurpedTimestamp = simTime;
+          feedback = `Patted ${baby.name}'s back. There was no wind to bring up.`;
+          break;
+        }
         const gasRelief = Math.min(nextState.gasDiscomfort, 45 * tempConfig.soothabilityMultiplier);
         nextState.gasDiscomfort = Math.max(0, nextState.gasDiscomfort - gasRelief);
         nextState.lastBurpedTimestamp = simTime;
@@ -685,6 +721,13 @@ export class SimulationEngine {
       }
 
       case 'change_diaper': {
+        if (state.diaperType === 'clean' && state.diaperSoiled < 20) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          nextState.lastDiaperTimestamp = simTime;
+          feedback = `Checked ${baby.name}'s nappy. It was still clean and dry, so no change was needed.`;
+          break;
+        }
         nextState.diaperSoiled = 0;
         nextState.diaperType = 'clean';
         nextState.lastDiaperTimestamp = simTime;
@@ -699,6 +742,12 @@ export class SimulationEngine {
 
       case 'rock':
       case 'cuddle': {
+        if (state.comfort >= 90 && !state.isSleeping && simTime - state.lastSootherTimestamp < 5 * 60 * 1000) {
+          unneeded = true;
+          effectiveness = 'moderate';
+          feedback = `${baby.name} is already content in your arms.`;
+          break;
+        }
         const soothingBoost = Math.round(35 * tempConfig.soothabilityMultiplier * nonPreferredPenalty);
         nextState.comfort = Math.min(100, nextState.comfort + soothingBoost);
         nextState.lastSootherTimestamp = simTime;
@@ -772,6 +821,12 @@ export class SimulationEngine {
       }
 
       case 'bathe': {
+        if (state.comfort >= 90 && state.sleepiness >= 60) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `${baby.name} is already calm and sleepy. Another bath now would only unsettle them.`;
+          break;
+        }
         nextState.comfort = Math.min(100, nextState.comfort + 25);
         nextState.sleepiness = Math.min(100, nextState.sleepiness + 20);
         feedback = `Gave ${baby.name} a warm bath. They are calmer and sleepier.`;
@@ -827,8 +882,14 @@ export class SimulationEngine {
       }
     }
 
-    // Deterministic Caregiver Memory & Effectiveness Update (never for autopilot care)
-    if (isSoothingAction && !isAutopilot) {
+    // Comfort gained from care fades over the next minutes instead of vanishing on the next tick
+    const comfortGain = nextState.comfort - state.comfort;
+    if (comfortGain > 0) {
+      nextState.comfortModifier = clampModifier((state.comfortModifier ?? 0) + comfortGain);
+    }
+
+    // Deterministic Caregiver Memory & Effectiveness Update (never for autopilot care, nor for care the baby didn't need)
+    if (isSoothingAction && !isAutopilot && !unneeded) {
       const isSuccess = effectiveness === 'excellent' || (effectiveness === 'moderate' && nextState.comfort >= state.comfort);
       const timeToSoothe = state.cryingMinutesContinuous > 0 
         ? Math.max(1, state.cryingMinutesContinuous) 
@@ -867,7 +928,7 @@ export class SimulationEngine {
 
     // Update active parent confidence and stress based on effectiveness and caregiver track-record
     nextParents = nextParents.map(p => {
-      if (p.id === activeParentId && !isAutopilot) {
+      if (p.id === activeParentId && !isAutopilot && !unneeded) {
         const baseConfDelta = effectiveness === 'excellent' ? +4 : effectiveness === 'moderate' ? +2 : -2;
         const confDelta = baseConfDelta + (effectiveness !== 'ineffective' ? caregiverConfidenceBonus : 0);
         const strDelta = effectiveness === 'excellent' ? -8 : effectiveness === 'moderate' ? -3 : +5;
@@ -921,7 +982,8 @@ export class SimulationEngine {
 
     // 2. Parent Wellbeing (0 to 100)
     // High energy, low stress, low sleep debt
-    const primaryParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0];
+    const primaryParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0]
+      || { energy: 100, stressLevel: 0, sleepDebtHours: 0, confidence: 50 } as Parent;
     const parentWellbeing = Math.round(
       (primaryParent.energy * 0.35) +
       ((100 - primaryParent.stressLevel) * 0.45) +

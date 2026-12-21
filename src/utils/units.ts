@@ -68,6 +68,13 @@ export function formatVolume(ml: number, system: UnitSystem): string {
 /** Feed slider bounds expressed in the user's unit, mapped to canonical ml. */
 export function feedSliderConfig(system: UnitSystem) {
   return system === 'metric'
-    ? { min: 30, max: 180, step: 10, default: 90, unitLabel: 'ml', toMl: (v: number) => v }
-    : { min: 1, max: 6, step: 0.5, default: 3, unitLabel: 'fl oz', toMl: (v: number) => flOzToMl(v) };
+    ? { min: 30, max: 180, step: 10, default: 90, unitLabel: 'ml', toMl: (v: number) => v, fromMl: (ml: number) => ml }
+    : { min: 1, max: 6, step: 0.5, default: 3, unitLabel: 'fl oz', toMl: (v: number) => flOzToMl(v), fromMl: (ml: number) => mlToFlOz(ml) };
+}
+
+/** The slider position (in the user's unit, snapped to a step) closest to a volume in ml. */
+export function feedSliderValue(ml: number, system: UnitSystem): number {
+  const s = feedSliderConfig(system);
+  const snapped = Math.round(s.fromMl(ml) / s.step) * s.step;
+  return Math.min(s.max, Math.max(s.min, snapped));
 }

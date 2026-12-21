@@ -20,7 +20,7 @@ import {
   Utensils
 } from 'lucide-react';
 import { Baby, BabyState, Parent, UnitSystem, UserProfile } from '../types';
-import { feedSliderConfig, formatVolume } from '../utils/units';
+import { feedSliderConfig, feedSliderValue, formatVolume } from '../utils/units';
 import { SELF_CARE_NOTE } from '../content/copy';
 import { EducationalCard } from './EducationalCard';
 
@@ -49,7 +49,9 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   onConfirmAction,
 }) => {
   const slider = feedSliderConfig(unitSystem);
-  const [feedAmount, setFeedAmount] = useState<number>(slider.default);
+  // Stored in ml so a change of units mid-game can't turn 3 fl oz into 3 ml
+  const [feedAmountMl, setFeedAmountMl] = useState<number>(() => slider.toMl(slider.default));
+  const feedAmount = feedSliderValue(feedAmountMl, unitSystem);
   const [feedMethod, setFeedMethod] = useState<'bottle' | 'nursing'>('bottle');
   const [solidFoodType, setSolidFoodType] = useState<string>('Sweet Potato Puree');
   const [isPerforming, setIsPerforming] = useState<boolean>(false);
@@ -136,7 +138,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                       : 'bg-stone-800/60 border-stone-700 text-stone-300'
                   }`}
                 >
-                  🍼 Bottle (Formula/Milk)
+                  🍼 Bottle (formula or expressed milk)
                 </button>
                 <button
                   type="button"
@@ -166,7 +168,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 max={slider.max}
                 step={slider.step}
                 value={feedAmount}
-                onChange={(e) => setFeedAmount(parseFloat(e.target.value))}
+                onChange={(e) => setFeedAmountMl(slider.toMl(parseFloat(e.target.value)))}
                 className="w-full accent-amber-500 bg-stone-800 rounded-lg cursor-pointer h-2"
               />
               <div className="flex justify-between text-[10px] text-stone-400 mt-1">

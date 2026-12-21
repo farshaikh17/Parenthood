@@ -499,7 +499,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
           <div className="text-xs">
             <p className="font-semibold text-stone-200">
-              {activeParent.name}'s Stress: <span className="text-teal-300">{Math.round(activeParent.stressLevel)}%</span> • Sleep Debt: <span className="text-amber-300">{activeParent.sleepDebtHours}h</span>
+              {activeParent.name}'s Stress: <span className="text-teal-300">{Math.round(activeParent.stressLevel)}%</span> • Sleep Debt: <span className="text-amber-300">{activeParent.sleepDebtHours.toFixed(1)}h</span>
             </p>
             <p className="text-[10px] text-stone-400">
               Confidence: {Math.round(activeParent.confidence)}% • Energy: {Math.round(activeParent.energy)}%
