@@ -47,7 +47,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span className="text-[10px] uppercase font-bold text-teal-400 font-mono">Settings</span>
           <h2 className="text-base font-bold text-stone-100 mt-0.5">Settings</h2>
           <p className="text-xs text-stone-400">
-            Version <span className="text-teal-300 font-medium">2.1</span>
+            Version <span className="text-teal-300 font-medium">{__APP_VERSION__}</span>
           </p>
         </div>
 
@@ -99,14 +99,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="flex items-start justify-between">
           <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
             <Clock className="w-4 h-4 text-teal-400" />
-            <span>While the app is closed</span>
+            <label htmlFor="away-care-toggle">Simulated care while the app is closed</label>
           </div>
           <input
             type="checkbox"
-            aria-label="Away care"
+            id="away-care-toggle"
             checked={settings.awayAutopilotEnabled}
             onChange={(e) => onUpdateSettings({ awayAutopilotEnabled: e.target.checked })}
-            className="accent-teal-500 w-4 h-4 rounded cursor-pointer"
+            className="accent-teal-500 w-5 h-5 rounded cursor-pointer"
           />
         </div>
         <p className="text-[11px] text-stone-400 leading-relaxed">
@@ -122,7 +122,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <span>Testing: simulation speed</span>
         </div>
         <p className="text-[11px] text-stone-400 leading-relaxed">
-          For testing only. The real journey will use a fixed, disclosed schedule (M2).
+          For testing only. Speeds up the care clock, so your journal and reports will show compressed days.
         </p>
 
         <div className="grid grid-cols-3 gap-2 pt-1">
@@ -187,18 +187,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="flex items-start justify-between">
           <div className="flex items-center space-x-2">
             <Bell className="w-4 h-4 text-indigo-400" />
-            <span className="text-xs font-bold text-indigo-200">Night mode</span>
+            <label htmlFor="night-alerts-toggle" className="text-xs font-bold text-indigo-200">Night alerts</label>
           </div>
           <input
             type="checkbox"
-            aria-label="Night mode"
+            id="night-alerts-toggle"
             checked={settings.nighttimeAlertsEnabled}
             onChange={(e) => onUpdateSettings({ nighttimeAlertsEnabled: e.target.checked })}
-            className="accent-indigo-500 w-4 h-4 rounded cursor-pointer"
+            className="accent-indigo-500 w-5 h-5 rounded cursor-pointer"
           />
         </div>
         <p className="text-[11px] text-stone-300 leading-relaxed">
-          The baby wakes during simulated night hours ({settings.nighttimeQuietStartHour}:00–{settings.nighttimeQuietEndHour}:00) and needs you.
+          The baby wakes at night either way. With this on, you get an alert when they wake during night hours ({settings.nighttimeQuietStartHour}:00–{settings.nighttimeQuietEndHour}:00).
         </p>
         
         <p className="text-[11px] text-stone-400">Night alerts appear in Parenthood while it is open. No notifications are sent after you close it.</p>
@@ -240,7 +240,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           aria-label="Sounds"
           checked={settings.soundEffectsEnabled}
           onChange={(e) => onUpdateSettings({ soundEffectsEnabled: e.target.checked })}
-          className="accent-teal-500 w-4 h-4 rounded cursor-pointer"
+          className="accent-teal-500 w-5 h-5 rounded cursor-pointer"
         />
       </div>
 
@@ -272,16 +272,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="space-y-0.5">
           <div className="flex items-center space-x-2 text-xs font-bold text-stone-400">
             <Zap className="w-4 h-4 text-stone-400" />
-            <span>Developer mode</span>
+            <label htmlFor="testing-tools-toggle">Testing tools</label>
           </div>
-          <p className="text-[10px] text-stone-400">Shows testing controls (speed, pause).</p>
+          <p className="text-[11px] text-stone-400">Adds speed and pause controls for trying things out. Faster days make your journal and reports less realistic.</p>
         </div>
         <input
           type="checkbox"
-          aria-label="Developer mode"
+          id="testing-tools-toggle"
           checked={settings.developerMode}
           onChange={(e) => onUpdateSettings({ developerMode: e.target.checked })}
-          className="accent-stone-500 w-4 h-4 rounded cursor-pointer"
+          className="accent-stone-500 w-5 h-5 rounded cursor-pointer"
         />
       </div>
 

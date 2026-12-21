@@ -142,7 +142,8 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}
               aria-label="Private journal note"
-              placeholder="Optional personal notes (e.g. 'Emma smiled during our morning song!')..."
+              maxLength={4000}
+              placeholder={`Optional personal notes (e.g. '${baby.name} smiled during our morning song!')`}
               className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-100 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
             />
 

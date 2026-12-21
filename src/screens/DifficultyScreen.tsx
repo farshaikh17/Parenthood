@@ -99,7 +99,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
           <div className="flex items-start justify-between">
             <div className="flex items-center space-x-2">
               <Bell className="w-4 h-4 text-indigo-400 shrink-0" />
-              <label htmlFor="nighttime-toggle" className="text-xs font-bold text-indigo-200">Night mode</label>
+              <label htmlFor="nighttime-toggle" className="text-xs font-bold text-indigo-200">Night alerts</label>
             </div>
             <input
               type="checkbox"
@@ -111,7 +111,7 @@ export const DifficultyScreen: React.FC<DifficultyScreenProps> = ({ onNext, onBa
             />
           </div>
           <p id="nighttime-detail" className="text-[11px] text-stone-300 leading-relaxed">
-            Care runs in real time, so night is your real night. When on, the baby can wake between 10 PM and 7 AM and need you. Later versions may send real notifications during your night — only if you allow it. You can change this any time in Settings.
+            Care runs in real time, so night is your real night, and the baby wakes at night either way. With this on, Parenthood shows an alert when the baby wakes between 22:00 and 7:00 while the app is open. You can change this any time in Settings.
           </p>
           <p id="nighttime-limits" className="text-[10px] text-stone-400 italic">
             Right now, night wakings happen inside the app only. Nothing will buzz your phone while the app is closed.

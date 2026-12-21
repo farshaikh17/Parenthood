@@ -66,6 +66,8 @@ export const TopAppBar: React.FC<{
               : 'text-stone-400 hover:text-stone-200 hover:bg-stone-800'
           }`}
           title={settings.isPaused ? "Resume simulation" : "Pause simulation"}
+          aria-label={settings.isPaused ? "Resume simulation" : "Pause simulation"}
+          aria-pressed={settings.isPaused}
         >
           {settings.isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
         </button>

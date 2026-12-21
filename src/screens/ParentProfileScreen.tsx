@@ -91,6 +91,7 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
             <label htmlFor="parent-name" className="text-xs text-stone-300 block mb-1">Your Name</label>
             <input
               id="parent-name"
+              maxLength={40}
               type="text"
               required
               pattern={'.*\\S.*'}
@@ -130,6 +131,7 @@ export const ParentProfileScreen: React.FC<ParentProfileScreenProps> = ({
               <label htmlFor="partner-name" className="text-xs text-stone-300 block mb-1">Partner's Name</label>
               <input
                 id="partner-name"
+                maxLength={40}
                 type="text"
                 required
                 pattern={'.*\\S.*'}

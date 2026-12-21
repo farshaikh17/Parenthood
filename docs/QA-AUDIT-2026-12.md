@@ -40,6 +40,51 @@ Baseline at the start:
 
 ---
 
+## Resolution status (1.0.0)
+
+All 12 code and content items in **Fix before launch** are fixed. Item 13 is for the owner: only they can check their Cloudflare and Google accounts.
+
+Many **Fix soon after launch** items are also done:
+- save batching
+- React type definitions
+- the stricter simulation checks: unneeded care, away noise, the empty-parents crash
+- `navigator.storage.persist()`
+- `ignoreVary` in the service worker
+- name and note length limits
+- header wrapping
+- page titles and focus
+- labels, contrast and the pause button
+- the night-alert cry
+- the bottle label, timeline labels, nappy wording, the caregivers-screen wording, the "(M2)" text and the version number
+- unused dependencies
+
+Each one is listed in `CHANGELOG.md`.
+
+Verified after the fixes:
+- typecheck, which now also covers the React UI;
+- 121 unit tests, including 13 new regression tests, 10 of which fail on the pre-fix code;
+- the production build and its 5 offline checks;
+- the 60-journey save-validator fuzz and the legacy-save migration (69/69);
+- a Chromium pass at 360 and 1440 px, covering:
+  - keyboard access to the dashboard cards, with focus and title on screen change;
+  - live-region announcements;
+  - the metric feed;
+  - unneeded-care rewards;
+  - offline reload;
+  - zero console errors;
+  - axe: no violations on the dashboard or settings.
+
+Still open:
+- Turn on TypeScript `strict`. It reports 14 errors, mostly null checks in tests.
+- Rolling-over timing, skipped vaccination and growth-spurt windows, and how crying spells close.
+- Migration path for future save formats, and recovery choices when a save is unreadable.
+- Breastfeeding still uses a volume slider; the default bottle volume isn't age-based yet.
+- The onboarding motivation options.
+- The back button leaves the app.
+- Major-version upgrades for Vite, Vitest and TypeScript; pinning Actions to commit SHAs; Dependabot.
+- A custom domain to isolate localStorage.
+- The CDC milestone links use pre-2024 paths and haven't been checked live.
+
 ## Fix before launch
 
 ### Gameplay correctness
