@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { SimulationEngine, COMFORT_MODIFIER_HALF_LIFE_MINUTES } from './engine';
 import { runAwayCatchup } from './autopilot';
+import { accumulateAction } from './dayLog';
 import { DEFAULT_COMPRESSION_SCHEDULE } from './clock';
 import { INITIAL_MILESTONES } from './initialData';
 import { createMockBaby, createMockParents, createMockSettings, createMockState, createMockUserProfile } from './testUtils';
@@ -148,5 +149,26 @@ describe('feed slider across a units change', () => {
   it('round-trips back to 3 fl oz', () => {
     const ml = feedSliderConfig('metric').toMl(feedSliderValue(feedSliderConfig('imperial').toMl(3), 'metric'));
     expect(feedSliderValue(ml, 'imperial')).toBe(3);
+  });
+});
+
+describe('journal totals only count care that happened', () => {
+  const run = (action: 'feed' | 'change_diaper', state: Parameters<typeof createMockState>[0]) => {
+    const before = createMockState(state);
+    const r = SimulationEngine.applyAction(action, createMockBaby({ birthTimestamp: BASE }), before, createMockParents(), 'parent_1', settingsAt(NOON));
+    return { before, after: r.nextState, log: accumulateAction([], 0, r.record)[0] };
+  };
+  it('a clean-nappy check is not a change and keeps the last-changed time', () => {
+    const { before, after, log } = run('change_diaper', { diaperSoiled: 5, diaperType: 'clean', lastDiaperTimestamp: NOON - HOUR });
+    expect(log.diaperChanges).toBe(0);
+    expect(log.userActions).toBe(1);
+    expect(after.lastDiaperTimestamp).toBe(before.lastDiaperTimestamp);
+  });
+  it('a refused feed is not a feed', () => {
+    expect(run('feed', { hunger: 5 }).log.feeds).toBe(0);
+  });
+  it('real care still counts', () => {
+    expect(run('change_diaper', { diaperSoiled: 70, diaperType: 'wet' }).log.diaperChanges).toBe(1);
+    expect(run('feed', { hunger: 70 }).log.feeds).toBe(1);
   });
 });

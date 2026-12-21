@@ -724,7 +724,6 @@ export class SimulationEngine {
         if (state.diaperType === 'clean' && state.diaperSoiled < 20) {
           unneeded = true;
           effectiveness = 'ineffective';
-          nextState.lastDiaperTimestamp = simTime;
           feedback = `Checked ${baby.name}'s nappy. It was still clean and dry, so no change was needed.`;
           break;
         }

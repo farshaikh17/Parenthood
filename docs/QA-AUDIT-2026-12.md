@@ -62,7 +62,7 @@ Each one is listed in `CHANGELOG.md`.
 
 Verified after the fixes:
 - typecheck, which now also covers the React UI;
-- 121 unit tests, including 13 new regression tests, 10 of which fail on the pre-fix code;
+- 124 unit tests, including 16 new regression tests;
 - the production build and its 5 offline checks;
 - the 60-journey save-validator fuzz and the legacy-save migration (69/69);
 - a Chromium pass at 360 and 1440 px, covering:
