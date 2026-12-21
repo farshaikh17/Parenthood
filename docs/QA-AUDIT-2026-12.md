@@ -42,7 +42,7 @@ Baseline at the start:
 
 ## Resolution status (1.0.0)
 
-All 12 code and content items in **Fix before launch** are fixed. Item 13 is for the owner: only they can check their Cloudflare and Google accounts.
+All 12 code and content items in **Fix before launch** are fixed. For item 13, the Cloudflare part is done: the `parenthood-night-alerts` Worker, the `parenthood_alerts` KV namespace and the `parenthood` D1 database were deleted on 2026-12-21. They had no cron job and held no data, but the Worker was still publicly reachable and held a VAPID private key. Still for the owner: shut down any old AI Studio or Cloud Run deployment and revoke the Gemini API key in Google.
 
 Many **Fix soon after launch** items are also done:
 - save batching
