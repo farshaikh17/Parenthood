@@ -95,6 +95,14 @@ export interface BabyPersonality {
   heldToSleepHabit: number;  // 0–100, grows when usually held to sleep
 }
 
+/** How the baby is drawn. Has no effect on the simulation. */
+export interface BabyAppearance {
+  skin: 'porcelain' | 'sand' | 'honey' | 'chestnut' | 'cocoa';
+  hair: 'fuzz' | 'tuft' | 'curls' | 'fringe';
+  hairColour: 'black' | 'brown' | 'copper' | 'fair';
+  outfit: 'marigold' | 'sky' | 'leaf' | 'berry';
+}
+
 export interface Baby {
   id: string;
   name: string;
@@ -109,6 +117,7 @@ export interface Baby {
   /** Developmental age (fractional days). Advances faster than the care clock per the compression schedule. */
   developmentalAgeDays: number;
   personality?: BabyPersonality;
+  appearance?: BabyAppearance;
 }
 
 /** One row of the compression schedule: until this developmental age, N developmental days pass per real day. */
@@ -318,9 +327,7 @@ export interface ScoreReport {
 
 export type AppScreen = 
   | 'welcome'
-  | 'onboarding'
-  | 'parent_profile'
-  | 'difficulty_select'
+  | 'carers'
   | 'create_baby'
   | 'dashboard'
   | 'needs_status'

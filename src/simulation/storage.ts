@@ -66,7 +66,8 @@ export function getDefaultSettings(): SimulationSettings {
     soundEffectsEnabled: true,
     simulatedTimeMs: Date.now(),
     lastRealTimestampMs: Date.now(),
-    unitSystem: 'imperial',
+    // Pounds and inches only where people use them; it can be changed when the baby arrives or in Settings
+    unitSystem: typeof navigator !== 'undefined' && /-(US|LR|MM)$/i.test(navigator.language) ? 'imperial' : 'metric',
     developerMode: false,
     awayAutopilotEnabled: true,
     awayCatchupMaxSimHours: 24,

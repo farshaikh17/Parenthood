@@ -6,19 +6,13 @@
 import React, { useState } from 'react';
 import { Baby, DayLog, JournalEntry, Milestone, SimulationEvent } from '../types';
 import { getDayLog, summarizeDay } from '../simulation/dayLog';
-import { MILESTONE_NOTES } from '../content/copy';
 import { formatDevelopmentalAge, getDevelopmentalAgeDays } from '../simulation/clock';
 import { buildWeekSummaries } from '../simulation/report';
-import { 
-  BookOpen, 
-  Sparkles, 
-  Award, 
-  CheckCircle2, 
-  Circle, 
-  Calendar, 
-  MessageSquare, 
-  Send
-} from 'lucide-react';
+import { field, page, quietButton } from '../components/ui';
+import { KeepsakeDialog } from '../components/KeepsakeDialog';
+import { KeepsakeArt } from '../scene/KeepsakeArt';
+import { appearanceOf } from '../scene/appearance';
+import { collected, keepsakes } from '../scene/keepsakes';
 
 interface JournalScreenProps {
   baby: Baby;
@@ -39,7 +33,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
   simulatedTimeMs,
   onAddJournalEntry
 }) => {
-  const [activeTab, setActiveTab] = useState<'journal' | 'milestones' | 'weeks'>('journal');
+  const [activeTab, setActiveTab] = useState<'pictures' | 'journal' | 'weeks'>('pictures');
   const weeks = buildWeekSummaries(dayLogs, recentEvents, milestones, baby);
   const [parentNote, setParentNote] = useState<string>('');
 
@@ -62,8 +56,8 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
       id: `journal_${Date.now()}`,
       dayNumber: ageDays,
       simDateString: new Date(simulatedTimeMs).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
-      title: `Day ${ageDays + 1} • ${formatDevelopmentalAge(devAgeDays)}`,
-      summary: `${stats.feedsCount} feeds • ${stats.diapersCount} changes • ${stats.sleepHoursTotal}h sleep • ${stats.cryingMinutesTotal} min crying`,
+      title: `Day ${ageDays + 1}, ${formatDevelopmentalAge(devAgeDays)}`,
+      summary: `${stats.feedsCount} feeds, ${stats.diapersCount} changes, ${stats.sleepHoursTotal}h sleep, ${stats.cryingMinutesTotal} min crying`,
       reflection,
       educationalInsight: '',
       parentNotes: parentNote.trim() || undefined,
@@ -75,198 +69,93 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
     setParentNote('');
   };
 
-  const unlockedCount = milestones.filter(m => m.unlocked).length;
+  const pictures = keepsakes(baby, dayLogs, milestones);
+  const have = collected(pictures);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = pictures.find(k => k.id === openId);
 
   return (
-    <div className="w-full max-w-4xl mx-auto min-h-0 flex-1 p-4 md:p-6 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
+    <div className={`${page} space-y-5`}>
       
-      {/* Top Banner */}
-      <div className="p-4 rounded-3xl bg-gradient-to-r from-stone-800/80 to-stone-900/90 border border-stone-700/60 shadow-lg flex items-center justify-between">
-        <div>
-          <span className="text-[10px] uppercase font-bold text-teal-400 font-mono">Journal</span>
-          <h2 className="text-base font-bold text-stone-100 mt-0.5">{baby.name}'s Story</h2>
-          <p className="text-xs text-stone-400">
-            Milestones: <span className="text-teal-300 font-medium">{unlockedCount} of {milestones.length} Unlocked</span>
-          </p>
-        </div>
+      <h2 className="sr-only">{baby.name}'s book</h2>
 
-        <div className="p-2.5 rounded-2xl bg-stone-950/60 border border-stone-800 text-teal-400">
-          <BookOpen className="w-5 h-5" />
-        </div>
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-stone-950 text-base font-semibold" role="group" aria-label="Pages">
+        {([['pictures', 'Pictures'], ['journal', 'Diary'], ['weeks', 'Weeks']] as const).map(([tab, label]) => (
+          <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`min-h-11 rounded-full ${activeTab === tab ? 'bg-lamp text-ink' : 'text-stone-300 hover:text-stone-50'}`}>{label}</button>
+        ))}
       </div>
 
-      {/* Tabs */}
-      <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-stone-950 border border-stone-800 text-xs font-semibold">
-        <button
-          onClick={() => setActiveTab('weeks')}
-          className={`py-2 rounded-xl transition-all ${
-            activeTab === 'weeks' ? 'bg-teal-700 text-white shadow-sm' : 'text-stone-400 hover:text-stone-200'
-          }`}
-        >
-          Weeks ({weeks.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('journal')}
-          className={`py-2 rounded-xl transition-all ${
-            activeTab === 'journal' ? 'bg-teal-700 text-white shadow-sm' : 'text-stone-400 hover:text-stone-200'
-          }`}
-        >
-          Entries ({journalEntries.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('milestones')}
-          className={`py-2 rounded-xl transition-all ${
-            activeTab === 'milestones' ? 'bg-teal-700 text-white shadow-sm' : 'text-stone-400 hover:text-stone-200'
-          }`}
-        >
-          Milestones ({unlockedCount}/{milestones.length})
-        </button>
-      </div>
-
-      {/* Tab 1: Daily Journal & Reflection Generator */}
-      {activeTab === 'journal' && (
+      {activeTab === 'pictures' && (
         <div className="space-y-4">
-          
-          {/* AI Daily Reflection Generator Card */}
-          <div className="p-4 rounded-2xl bg-teal-950/30 border border-teal-800/50 space-y-3">
-            <div className="flex items-center space-x-2">
-              <Sparkles className="w-4 h-4 text-teal-400" />
-              <h3 className="text-xs font-bold text-teal-200">Day {ageDays + 1} with {baby.name}</h3>
-            </div>
-            <p className="text-[11px] text-stone-300 leading-relaxed">
-              Save an entry from your recorded feeds, changes, sleep, crying and care. Your notes stay on this device. You can save more than one entry a day.
-            </p>
+          <p className="text-base text-stone-300">
+            {have.length === 0 ? `The first time anything happens, a picture goes up on ${baby.name}'s wall and into this book.` : `${have.length} of ${pictures.length} firsts so far.`}
+          </p>
+          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {[...have, ...pictures.filter(k => k.day === null)].map((k, i) => (
+              <li key={k.id}>
+                {k.day !== null ? (
+                  <button type="button" onClick={() => setOpenId(k.id)} className={`w-full h-full text-left bg-[#fffdf6] text-ink p-2.5 pb-3 rounded-sm transition-transform hover:rotate-0 ${i % 2 ? 'rotate-[1.2deg]' : 'rotate-[-1.4deg]'}`}>
+                    <KeepsakeArt id={k.id} look={appearanceOf(baby)} className="w-full h-auto block" />
+                    <span className="block mt-2 font-story text-base font-bold leading-tight">{k.title}</span>
+                    <span className="block text-sm">Day {k.day + 1}</span>
+                  </button>
+                ) : (
+                  <div className="h-full p-2.5 pb-3 rounded-sm border-2 border-dashed border-stone-700 text-stone-300">
+                    <div className="aspect-square bg-stone-800/50" />
+                    <span className="block mt-2 font-story text-base leading-tight">{k.title}</span>
+                    <span className="block text-sm">Not yet</span>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {opened && <KeepsakeDialog baby={baby} keepsake={opened} onClose={() => setOpenId(null)} />}
+        </div>
+      )}
 
-            <textarea
-              rows={2}
-              value={parentNote}
-              onChange={(e) => setParentNote(e.target.value)}
-              aria-label="Private journal note"
-              maxLength={4000}
-              placeholder={`Optional personal notes (e.g. '${baby.name} smiled during our morning song!')`}
-              className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-stone-100 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
-            />
-
-            <button
-              onClick={handleGenerateReflection}
-                className="w-full py-2.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-medium text-xs transition-all flex items-center justify-center space-x-2 shadow-md shadow-teal-950/40"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Write today's entry</span>
-            </button>
-          </div>
-
-          {/* Journal Entries List */}
+      {activeTab === 'journal' && (
+        <div className="space-y-7">
           <div className="space-y-3">
-            {journalEntries.length === 0 ? (
-              <div className="p-6 text-center text-stone-400 text-xs rounded-2xl border border-dashed border-stone-800">
-                No entries yet. Tap "Write today's entry" to record how today went.
-              </div>
-            ) : (
-              journalEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-2.5"
-                >
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-stone-200">{entry.title}</span>
-                    <span className="text-[10px] text-stone-400 font-mono">{entry.simDateString}</span>
-                  </div>
-
-                  <p className="text-[10px] text-stone-400 font-mono">{entry.summary}</p>
-                  <p className="text-xs text-stone-300 leading-relaxed italic bg-stone-900/60 p-3 rounded-xl border border-stone-800">
-                    "{entry.reflection}"
-                  </p>
-
-                  {entry.parentNotes && (
-                    <div className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[11px] text-stone-300">
-                      <span className="text-teal-400 font-medium">Parent Note: </span>
-                      {entry.parentNotes}
-                    </div>
-                  )}
-
-                  {entry.educationalInsight && (
-                    <div className="text-[10px] text-stone-400 bg-teal-950/40 border border-teal-900/60 p-2 rounded-lg">
-                      <strong className="text-teal-300">Note: </strong>
-                      {entry.educationalInsight}
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
+            <label htmlFor="diary-note" className="block font-story text-lg font-bold">How was day {ageDays + 1} with {baby.name}?</label>
+            <textarea id="diary-note" rows={3} value={parentNote} onChange={(e) => setParentNote(e.target.value)} maxLength={4000} aria-describedby="diary-help" className={`${field} py-3`} />
+            <p id="diary-help" className="text-base text-stone-300">Today's feeds, sleep and crying are added for you. A note is optional, and stays on this device.</p>
+            <button type="button" onClick={handleGenerateReflection} className={quietButton}>Write today's entry</button>
           </div>
 
+          {journalEntries.map(entry => (
+            <article key={entry.id} className="space-y-1.5 text-base leading-relaxed">
+              <h3 className="text-lg font-bold">{entry.title.replace(' • ', ', ')}</h3>
+              <p className="text-stone-300">{entry.simDateString}</p>
+              {entry.parentNotes && <p className="whitespace-pre-wrap [overflow-wrap:anywhere] font-story text-lg">{entry.parentNotes}</p>}
+              <p className="text-stone-200">{entry.reflection}</p>
+              {entry.educationalInsight && <p className="text-stone-300">{entry.educationalInsight}</p>}
+            </article>
+          ))}
         </div>
       )}
 
-      {/* Tab: week summaries — computed from the day log only */}
+      {/* Week summaries, computed from the day log only */}
       {activeTab === 'weeks' && (
-        <div className="space-y-3">
-          {weeks.length === 0 ? (
-            <div className="p-6 text-center text-stone-400 text-xs rounded-2xl border border-dashed border-stone-800">
-              Week summaries appear after the first day.
-            </div>
-          ) : (
-            weeks.slice().reverse().map(w => (
-              <div key={w.weekIndex} className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-stone-200">Week {w.weekIndex + 1}</span>
-                  <span className="text-[10px] text-stone-400 font-mono">{w.days} day{w.days === 1 ? '' : 's'}</span>
-                </div>
-                <p className="text-[11px] text-stone-300">
-                  {w.feeds} feeds • {w.diaperChanges} changes • {w.sleepHoursPerDay} h sleep/day • {w.cryingMinutesPerDay} min crying/day • {w.nightWakings} night wakings
-                </p>
-                <p className="text-[10px] text-stone-400">
-                  You: {w.userActions} actions • while away: {w.autopilotActions} • average stress {w.avgParentStress}%
-                </p>
-                {w.milestones.length > 0 && <p className="text-[10px] text-teal-300">Milestones: {w.milestones.join(', ')}</p>}
-                {w.notableEvents.length > 0 && <p className="text-[10px] text-amber-300/90">{w.notableEvents.join(' · ')}</p>}
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Tab 2: Milestones Checklist */}
-      {activeTab === 'milestones' && (
-        <div className="space-y-3">
-          {milestones.map((m) => {
-            return (
-              <div
-                key={m.id}
-                className={`p-3.5 rounded-2xl border transition-all space-y-1.5 ${
-                  m.unlocked
-                    ? 'bg-teal-950/30 border-teal-600/60 ring-1 ring-teal-600/30'
-                    : 'bg-stone-800/30 border-stone-700/40 opacity-70'
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-2">
-                    {m.unlocked ? (
-                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
-                    ) : (
-                      <Circle className="w-4 h-4 text-stone-600 shrink-0" />
-                    )}
-                    <h4 className="text-xs font-bold text-stone-100">{m.title}</h4>
+        <div className="space-y-7">
+          {weeks.length === 0 && <p className="text-base text-stone-300">The first week's summary appears after the first day.</p>}
+          {weeks.slice().reverse().map(w => (
+            <section key={w.weekIndex} className="space-y-2">
+              <h3 className="text-lg font-bold">Week {w.weekIndex + 1}{w.days < 7 ? `, ${w.days} day${w.days === 1 ? '' : 's'} so far` : ''}</h3>
+              <dl className="grid grid-cols-3 sm:grid-cols-5 gap-x-4 gap-y-3">
+                {([['Feeds', w.feeds], ['Nappies', w.diaperChanges], ['Sleep per day', `${w.sleepHoursPerDay} h`], ['Crying per day', `${w.cryingMinutesPerDay} min`], ['Night wakings', w.nightWakings]] as const).map(([label, value]) => (
+                  <div key={label} className="flex flex-col-reverse justify-end">
+                    <dt className="text-sm text-stone-300">{label}</dt>
+                    <dd className="font-story text-2xl font-bold">{value}</dd>
                   </div>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-900 border border-stone-700 text-stone-400 font-mono capitalize">
-                    {m.category.replace('_', ' ')}
-                  </span>
-                </div>
-
-                <p className="text-xs text-stone-300 pl-6 leading-relaxed">
-                  {m.description}
-                </p>
-
-                <div className="pl-6 text-[10px] text-stone-400">
-                  {MILESTONE_NOTES[m.id] || m.educationalInsight}
-                </div>
-              </div>
-            );
-          })}
+                ))}
+              </dl>
+              <p className="text-base text-stone-300">You looked after {baby.name} {w.userActions} time{w.userActions === 1 ? '' : 's'}{w.autopilotActions > 0 ? `, and ${w.autopilotActions} more happened while you were away` : ''}.</p>
+              {w.milestones.length > 0 && <p className="text-base">New this week: {w.milestones.join(', ')}.</p>}
+              {w.notableEvents.length > 0 && <p className="text-base text-stone-300">{w.notableEvents.join('. ')}.</p>}
+            </section>
+          ))}
         </div>
       )}
-
     </div>
   );
 };

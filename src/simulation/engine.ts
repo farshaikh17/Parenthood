@@ -352,7 +352,10 @@ export class SimulationEngine {
           });
         }
       } else {
-        nextState.diaperSoiled = Math.min(100, nextState.diaperSoiled + (0.2 * deltaMinutes));
+        // Each further wee or poo adds a set amount, so the pace doesn't depend on how long a tick is
+        const poo = Math.random() < 0.3;
+        nextState.diaperSoiled = poo ? Math.max(85, nextState.diaperSoiled) : Math.min(100, nextState.diaperSoiled + 25);
+        if (poo) nextState.diaperType = nextState.diaperType === 'dirty' ? 'dirty' : 'both';
       }
     }
 
@@ -669,7 +672,7 @@ export class SimulationEngine {
         
         effectiveness = reduction > 30 ? 'excellent' : 'moderate';
         const hungerAfter = nextState.hunger;
-        feedback = `${baby.name} took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${hungerAfter > 40 ? ' Still seems hungry.' : ' Hunger eased.'} A burp may be needed.`;
+        feedback = `${baby.name} ${actionParams.method === 'nursing' ? 'nursed for a while' : `took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}`}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${hungerAfter > 40 ? ' Still seems hungry.' : ' Hunger eased.'} A burp may be needed.`;
         
         deltaSummary.hunger = -reduction;
         deltaSummary.gas = +25;
@@ -804,10 +807,10 @@ export class SimulationEngine {
 
       case 'tummy_time': {
         if (nextState.isSleeping) {
-          feedback = `Cannot do tummy time while baby is sleeping.`;
+          feedback = `${baby.name} is asleep. Tummy time is only for when they're awake and watched.`;
           effectiveness = 'ineffective';
         } else if (nextState.hunger > 50 || nextState.sleepiness > 70) {
-          feedback = `${baby.name} is too fussy or tired for tummy time right now.`;
+          feedback = `${baby.name} grizzled and put their face down. Not in the mood for tummy time.`;
           effectiveness = 'ineffective';
         } else {
           nextState.lastTummyTimeTimestamp = simTime;
@@ -820,6 +823,12 @@ export class SimulationEngine {
       }
 
       case 'bathe': {
+        if (state.isSleeping) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `${baby.name} is asleep. The bath can wait.`;
+          break;
+        }
         if (state.comfort >= 90 && state.sleepiness >= 60) {
           unneeded = true;
           effectiveness = 'ineffective';

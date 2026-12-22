@@ -10,16 +10,12 @@ import {
   BabyState, 
   CareActionRecord, 
   DayLog,
-  DifficultyMode, 
-  UnitSystem,
-  HouseholdType, 
   JournalEntry, 
   Milestone, 
   Parent, 
   ScoreReport, 
   SimulationEvent, 
   SimulationSettings, 
-  UserMotivation, 
   UserProfile 
 } from './types';
 import { recordTickEvents, SimulationEngine } from './simulation/engine';
@@ -43,12 +39,13 @@ import { ensurePersonality } from './simulation/personality';
 
 import { AppShell } from './components/AppShell';
 import { TopAppBar, BottomNavigationBar } from './components/Navigation';
-import { ActionModal } from './components/ActionModal';
+import { CareSheet, needsSheet } from './components/CareSheet';
+import { KeepsakeDialog } from './components/KeepsakeDialog';
+import type { CareMoment } from './scene/Nursery';
+import { collected, keepsakes } from './scene/keepsakes';
 
 import { WelcomeScreen } from './screens/WelcomeScreen';
-import { OnboardingScreen } from './screens/OnboardingScreen';
-import { ParentProfileScreen } from './screens/ParentProfileScreen';
-import { DifficultyScreen } from './screens/DifficultyScreen';
+import { CarersScreen, type Carers } from './screens/CarersScreen';
 import { CreateBabyScreen } from './screens/CreateBabyScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { NeedsStatusScreen } from './screens/NeedsStatusScreen';
@@ -72,7 +69,9 @@ function getInitialDataWithCatchup() {
     restoreWarning = 'The restored save could not be opened. Restore another backup or reload before continuing.';
   }
   loaded ??= loadSavedAppData();
-  if (!loaded.baby || !loaded.babyState) return { ...loaded, restoredRaw, restoreWarning };
+  if (!loaded.baby || !loaded.babyState) return { ...loaded, restoredRaw, restoreWarning, picturesSeen: [] as string[] };
+  // Taken before the catch-up, so a first that happened while away still gets its moment
+  const picturesSeen = collected(keepsakes(loaded.baby, loaded.dayLogs, loaded.milestones)).map(k => k.id);
   const now = Date.now();
   const result = runAwayCatchup(
     {
@@ -100,21 +99,23 @@ function getInitialDataWithCatchup() {
     actionRecords: result.actionRecords,
     milestones: result.milestones,
     dayLogs: result.dayLogs,
+    picturesSeen,
   };
 }
 
 /** How often background tick changes are written when the player does nothing. */
 const TICK_SAVE_INTERVAL_MS = 15_000;
 
+/** How long a bit of care plays out in the room before its result lands. */
+const CARE_MOMENT_MS = 2200;
+
 const SCREEN_TITLES: Partial<Record<AppScreen, string>> = {
-  onboarding: 'Getting started',
-  parent_profile: 'Caregivers',
-  difficulty_select: 'Choose your journey',
+  carers: "Who's looking after them?",
   create_baby: 'Meet your baby',
-  needs_status: 'Baby needs',
-  parent_status: 'Caregivers',
+  needs_status: 'About your baby',
+  parent_status: 'Parents',
   event_history: 'Timeline',
-  journal: 'Journal',
+  journal: 'The book',
   settings: 'Settings',
   journey_report: 'Journey report',
 };
@@ -160,6 +161,14 @@ export default function App() {
 
   // Action Modal state
   const [activeActionModal, setActiveActionModal] = useState<string | null>(null);
+  // Care that is playing out in the room right now
+  const [moment, setMoment] = useState<CareMoment | null>(null);
+  const momentTimer = useRef<number | undefined>(undefined);
+  const performRef = useRef<(actionType: string, params?: any) => void>(() => {});
+  useEffect(() => () => window.clearTimeout(momentTimer.current), []);
+  // Firsts already shown; a new one opens its picture
+  const picturesSeen = useRef(new Set(initialData.picturesSeen));
+  const [newPicture, setNewPicture] = useState<{ id: string; others: number } | null>(null);
   // Short-lived feedback after an action ("what happened after I did it?")
   const [feedback, setFeedback] = useState<{ text: string; tone: 'good' | 'neutral' | 'bad' } | null>(null);
   // M7: the baby-monitor overlay (dark screen + crying, needs hidden until you "go to" the baby)
@@ -381,69 +390,53 @@ export default function App() {
   };
 
   // Handlers for Onboarding Flow
-  const handleOnboardingStep1 = (data: { motivation: UserMotivation; householdType: HouseholdType }) => {
-    setUserProfile({
-      id: `user_${Date.now()}`,
-      motivation: data.motivation,
-      householdType: data.householdType,
-      primaryParentName: 'Alex',
-      partnerName: data.householdType === 'two_parent' ? 'Jordan' : undefined,
-      onboardingCompleted: false,
-      activeParentId: 'parent_primary',
-      createdAt: Date.now(),
-    });
-    setCurrentScreen('parent_profile');
+  const [newBaby, setNewBaby] = useState<Baby | null>(null);
+  const handleBabyChosen = (chosen: Baby) => {
+    setNewBaby(chosen);
+    setCurrentScreen('carers');
   };
 
-  const handleOnboardingStep2 = (data: { primaryParentName: string; partnerName?: string; parents: Parent[] }) => {
-    setUserProfile(prev => prev ? {
-      ...prev,
-      primaryParentName: data.primaryParentName,
-      partnerName: data.partnerName,
-    } : null);
-    setParents(data.parents);
-    setCurrentScreen('difficulty_select');
-  };
-
-  const handleOnboardingStep3 = (difficulty: DifficultyMode, nighttimeAlerts: boolean, unitSystem: UnitSystem) => {
-    setSettings(prev => ({
-      ...prev,
-      difficulty,
-      nighttimeAlertsEnabled: nighttimeAlerts,
-      unitSystem,
-    }));
-    setCurrentScreen('create_baby');
-  };
-
-  const handleBabyCreation = (newBaby: Baby) => {
+  const handleArrival = (carers: Carers) => {
+    if (!newBaby) return;
     // Ask the browser to keep this site's storage (helps on iOS Safari, which can clear unused sites' data).
     // Requested here, on a user action, because some browsers show a prompt. Failure changes nothing.
     navigator.storage?.persist?.().catch(() => {});
+    // The story opens with a baby who needs something: hungry, a little tired, and not yet crying
     const initialBabyState: BabyState = {
-      hunger: 35,
-      sleepiness: 25,
-      diaperSoiled: 10,
-      diaperType: 'clean',
-      gasDiscomfort: 15,
-      comfort: 88,
-      energy: 85,
+      hunger: 74,
+      sleepiness: 42,
+      diaperSoiled: 22,
+      diaperType: 'wet',
+      gasDiscomfort: 5,
+      comfort: 69,
+      energy: 70,
       isSleeping: false,
       sleepMinutesElapsed: 0,
-      awakeMinutesElapsed: 20,
+      awakeMinutesElapsed: 35,
       healthState: 'healthy',
-      mood: 'quiet_alert',
-      lastFedTimestamp: Date.now() - (45 * 60 * 1000),
-      lastDiaperTimestamp: Date.now() - (30 * 60 * 1000),
-      lastBurpedTimestamp: Date.now() - (45 * 60 * 1000),
-      lastSootherTimestamp: Date.now(),
+      mood: 'fussy',
+      lastFedTimestamp: Date.now() - (150 * 60 * 1000),
+      lastDiaperTimestamp: Date.now() - (100 * 60 * 1000),
+      lastBurpedTimestamp: Date.now() - (140 * 60 * 1000),
+      lastSootherTimestamp: Date.now() - (30 * 60 * 1000),
       lastTummyTimeTimestamp: Date.now() - (120 * 60 * 1000),
       cryingMinutesContinuous: 0,
     };
 
-    setBaby(newBaby);
+    setBaby({ ...newBaby, birthTimestamp: Date.now() });
     setBabyState(initialBabyState);
-    setUserProfile(prev => prev ? { ...prev, onboardingCompleted: true } : null);
-    setSettings(prev => ({ ...prev, simulatedTimeMs: Date.now(), lastRealTimestampMs: Date.now(), isPaused: false }));
+    setParents(carers.parents);
+    setUserProfile({
+      id: `user_${Date.now()}`,
+      motivation: 'curious_adult',
+      householdType: carers.householdType,
+      primaryParentName: carers.parents[0].name,
+      partnerName: carers.parents[1]?.name,
+      onboardingCompleted: true,
+      activeParentId: carers.parents[0].id,
+      createdAt: Date.now(),
+    });
+    setSettings(prev => ({ ...prev, difficulty: carers.difficulty, nighttimeAlertsEnabled: carers.nighttimeAlerts, simulatedTimeMs: Date.now(), lastRealTimestampMs: Date.now(), isPaused: false }));
     setCurrentScreen('dashboard');
     soundFx.playSuccessChime();
   };
@@ -477,6 +470,36 @@ export default function App() {
     });
     if (result.record.effectiveness !== 'ineffective') soundFx.playSuccessChime();
   };
+
+  // The timer below must act on the latest state, not on the state when care began
+  performRef.current = handlePerformAction;
+  const startCare = (actionType: string, params?: any) => {
+    if (moment) return;
+    setActiveActionModal(null);
+    setFeedback(null);
+    setNightAlert(null);
+    setCurrentScreen('dashboard');
+    setMoment((actionType === 'feed' && params?.method === 'nursing' ? 'nurse' : actionType) as CareMoment);
+    momentTimer.current = window.setTimeout(() => {
+      setMoment(null);
+      performRef.current(actionType, params);
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : CARE_MOMENT_MS);
+  };
+  const requestCare = (actionType: string) => (needsSheet(actionType) ? setActiveActionModal(actionType) : startCare(actionType));
+
+  // A first of any kind: open its picture once the room is quiet
+  useEffect(() => {
+    if (!baby || moment || activeActionModal || nightAlert || newPicture) return;
+    const fresh = collected(keepsakes(baby, dayLogs, milestones)).filter(k => !picturesSeen.current.has(k.id));
+    if (!fresh.length) return;
+    const t = window.setTimeout(() => {
+      fresh.forEach(k => picturesSeen.current.add(k.id));
+      setNewPicture({ id: fresh[fresh.length - 1].id, others: fresh.length - 1 });
+    }, 3500);
+    return () => window.clearTimeout(t);
+    // Keyed on what has been collected, so the every-second tick doesn't restart the wait
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baby ? collected(keepsakes(baby, dayLogs, milestones)).length : 0, moment, activeActionModal, nightAlert, newPicture]);
 
   // Switch Active Caregiver in Two-Parent Mode
   const handleSwitchActiveParent = (parentId: string) => {
@@ -518,6 +541,10 @@ export default function App() {
     setJournalEntries(restored.journalEntries);
     setMilestones(restored.milestones);
     setDayLogs(restored.dayLogs);
+    window.clearTimeout(momentTimer.current);
+    setMoment(null);
+    setNewPicture(null);
+    picturesSeen.current = new Set(collected(keepsakes(restored.baby!, restored.dayLogs, restored.milestones)).map(k => k.id));
     setActiveActionModal(null);
     setNightAlert(null);
     setCurrentScreen('dashboard');
@@ -541,10 +568,16 @@ export default function App() {
     restoredRawRef.current = null;
     restoredUnreadable.current = false;
     setSaveWarning('');
+    window.clearTimeout(momentTimer.current);
+    setMoment(null);
+    setNewPicture(null);
+    setFeedback(null);
+    picturesSeen.current = new Set();
     setUserProfile(null);
     setBaby(null);
     setBabyState(null);
     setParents([]);
+    setNewBaby(null);
     setSettings(getDefaultSettings());
     setActionRecords([]);
     setEvents([]);
@@ -554,6 +587,8 @@ export default function App() {
     setCurrentScreen('welcome');
   };
 
+  // A result belongs to the screen it happened on
+  const goTo = (screen: AppScreen) => { setFeedback(null); setCurrentScreen(screen); };
   const unreadEventsCount = events.filter(e => !e.resolved).length;
   const ageDays = baby ? getDevelopmentalAgeDays(baby) : 0;
   const careDay = baby ? getCareDayNumber(baby, settings) : 0;
@@ -563,7 +598,7 @@ export default function App() {
 
   // Keep the draft fields mounted until onboarding ends, but only render the
   // active step into the visible/focusable layout. Persistence still starts at Meet.
-  const isOnboardingFlow = !baby && ['welcome', 'onboarding', 'parent_profile', 'difficulty_select', 'create_baby'].includes(currentScreen);
+  const isOnboardingFlow = !baby && ['welcome', 'create_baby', 'carers'].includes(currentScreen);
   const introPanel = 'flex min-h-0 flex-1 flex-col';
 
   return (
@@ -575,16 +610,17 @@ export default function App() {
       {isMainScreen && (
         <TopAppBar
           title={
-            currentScreen === 'dashboard' ? 'Parenthood' :
-            currentScreen === 'needs_status' ? 'Baby Needs' :
-            currentScreen === 'parent_status' ? 'Caregivers' :
+            currentScreen === 'dashboard' ? (baby?.name ?? 'Parenthood') :
+            currentScreen === 'needs_status' ? `About ${baby?.name ?? 'your baby'}` :
+            currentScreen === 'parent_status' ? 'Parents' :
             currentScreen === 'event_history' ? 'Timeline' :
-            currentScreen === 'journal' ? 'Baby Journal' : 'Settings'
+            currentScreen === 'journal' ? 'The book' : 'Settings'
           }
-          babyName={baby?.name}
           ageDays={ageDays}
           careDay={careDay}
           settings={settings}
+          onOpenSettings={() => goTo('settings')}
+          onHome={currentScreen === 'dashboard'}
           onUpdateSettings={updateSettings}
         />
       )}
@@ -593,7 +629,7 @@ export default function App() {
       <main ref={mainRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
           <div className="flex-1 flex flex-col overflow-y-auto">
-            <WelcomeScreen onStart={() => setCurrentScreen('onboarding')} />
+            <WelcomeScreen onStart={() => setCurrentScreen('create_baby')} />
             <div className="px-4 pb-4">
               <BackupControls onRestore={handleRestoreBackup} />
             </div>
@@ -602,31 +638,11 @@ export default function App() {
 
         {isOnboardingFlow && (
           <>
-            <div className={currentScreen === 'onboarding' ? introPanel : 'hidden'}>
-              <OnboardingScreen
-                onNext={handleOnboardingStep1}
-                onBack={() => setCurrentScreen('welcome')}
-              />
-            </div>
-            <div className={currentScreen === 'parent_profile' ? introPanel : 'hidden'}>
-              <ParentProfileScreen
-                householdType={userProfile?.householdType ?? 'two_parent'}
-                onNext={handleOnboardingStep2}
-                onBack={() => setCurrentScreen('onboarding')}
-              />
-            </div>
-            <div className={currentScreen === 'difficulty_select' ? introPanel : 'hidden'}>
-              <DifficultyScreen
-                onNext={handleOnboardingStep3}
-                onBack={() => setCurrentScreen('parent_profile')}
-              />
-            </div>
             <div className={currentScreen === 'create_baby' ? introPanel : 'hidden'}>
-              <CreateBabyScreen
-                unitSystem={settings.unitSystem}
-                onComplete={handleBabyCreation}
-                onBack={() => setCurrentScreen('difficulty_select')}
-              />
+              <CreateBabyScreen unitSystem={settings.unitSystem} onUnitsChange={unitSystem => updateSettings({ unitSystem })} onComplete={handleBabyChosen} onBack={() => setCurrentScreen('welcome')} />
+            </div>
+            <div className={currentScreen === 'carers' ? introPanel : 'hidden'}>
+              <CarersScreen babyName={newBaby?.name ?? ''} onNext={handleArrival} onBack={() => setCurrentScreen('create_baby')} />
             </div>
           </>
         )}
@@ -638,12 +654,16 @@ export default function App() {
             parents={parents}
             userProfile={userProfile}
             settings={settings}
-            scoreReport={scoreReport}
             recentEvents={events}
-            onOpenActionModal={(action) => setActiveActionModal(action)}
+            dayLogs={dayLogs}
+            milestones={milestones}
+            lastCareAt={actionRecords.reduce((t, a) => (a.source === 'autopilot' ? t : Math.max(t, a.timestamp)), 0)}
+            moment={moment}
+            result={feedback}
+            onCare={requestCare}
             onSwitchActiveParent={handleSwitchActiveParent}
             onResolveEvent={handleResolveEvent}
-            onNavigate={(screen) => setCurrentScreen(screen)}
+            onNavigate={goTo}
           />
         )}
 
@@ -654,7 +674,8 @@ export default function App() {
             scoreReport={scoreReport}
             simulatedTimeMs={settings.simulatedTimeMs}
             unitSystem={settings.unitSystem}
-            onOpenAction={(action) => setActiveActionModal(action)}
+            dayLogs={dayLogs}
+            onOpenAction={requestCare}
           />
         )}
 
@@ -666,7 +687,7 @@ export default function App() {
             baby={baby || undefined}
             babyState={babyState || undefined}
             onSwitchActiveParent={handleSwitchActiveParent}
-            onOpenSelfCare={() => setActiveActionModal('parent_break')}
+            onOpenSelfCare={() => requestCare('parent_break')}
             actionRecords={actionRecords}
             events={events}
             dayLogs={dayLogs}
@@ -721,19 +742,19 @@ export default function App() {
       {isMainScreen && journeyComplete && (
         <button
           onClick={() => setCurrentScreen('journey_report')}
-          className="px-4 py-2 text-[11px] text-teal-100 bg-teal-950/80 border-t border-teal-800 text-center w-full hover:bg-teal-900/80"
+          className="px-4 py-3 text-base font-semibold text-ink bg-lamp hover:bg-lamp-deep text-center w-full"
         >
-          {baby?.name} has reached six months 🎉 — tap to see your journey report. You can keep caring afterwards.
+          {baby?.name} is six months old. See how it all went.
         </button>
       )}
-      {isMainScreen && <Disclaimer />}
+      {isMainScreen && currentScreen !== 'dashboard' && <Disclaimer />}
         </div>
 
       {/* Bottom Navigation Bar for Main Simulation Screens */}
       {isMainScreen && (
         <BottomNavigationBar
           currentScreen={currentScreen}
-          onNavigate={(screen) => setCurrentScreen(screen)}
+          onNavigate={goTo}
           unreadEventsCount={unreadEventsCount}
           settings={settings}
           onUpdateSettings={updateSettings}
@@ -744,21 +765,28 @@ export default function App() {
 
       {/* Interactive Action Modal */}
       {baby && babyState && userProfile && (
-        <ActionModal
-          isOpen={activeActionModal !== null}
+        <CareSheet
           actionType={activeActionModal}
           baby={baby}
           babyState={babyState}
-          parents={parents}
-          userProfile={userProfile}
           unitSystem={settings.unitSystem}
           onClose={() => setActiveActionModal(null)}
-          onConfirmAction={handlePerformAction}
+          onStart={startCare}
+        />
+      )}
+
+      {newPicture && baby && (
+        <KeepsakeDialog
+          baby={baby}
+          keepsake={keepsakes(baby, dayLogs, milestones).find(k => k.id === newPicture.id)}
+          heading="A new picture for the wall"
+          others={newPicture.others}
+          onClose={() => setNewPicture(null)}
         />
       )}
 
       {/* Night alert overlay (M7) */}
-      {nightAlert && !activeActionModal && baby && babyState && !babyState.isSleeping && (
+      {nightAlert && !activeActionModal && !moment && !newPicture && baby && babyState && !babyState.isSleeping && (
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}
@@ -772,15 +800,11 @@ export default function App() {
       <div role="status" aria-live="polite" className="sr-only">{feedback?.text ?? ''}</div>
 
       {/* Action feedback toast */}
-      {feedback && (
+      {feedback && currentScreen !== 'dashboard' && (
         <div
           aria-hidden="true"
           onClick={() => setFeedback(null)}
-          className={`absolute left-3 right-3 bottom-24 lg:bottom-12 lg:left-auto lg:max-w-sm z-40 p-3 rounded-2xl border text-xs leading-relaxed shadow-xl cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200 ${
-            feedback.tone === 'good' ? 'bg-teal-950/95 border-teal-700 text-teal-100'
-            : feedback.tone === 'bad' ? 'bg-rose-950/95 border-rose-800 text-rose-100'
-            : 'bg-stone-800/95 border-stone-600 text-stone-100'
-          }`}
+          className={`absolute left-4 right-4 bottom-28 lg:bottom-12 lg:left-auto lg:max-w-sm z-40 px-4 py-3 rounded-xl text-base cursor-pointer ${feedback.tone === 'bad' ? 'bg-rose-900 text-rose-50' : 'bg-lamp text-ink'}`}
         >
           {feedback.text}
         </div>

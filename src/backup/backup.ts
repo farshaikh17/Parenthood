@@ -54,6 +54,9 @@ const baby = shape({
   seed: num(0, 0xffffffff), soothability: num(0, 2), hungerTolerance: num(0, 2), sleepCycleFactor: num(0, 2),
   sensitivity: num(0, 1), sociability: num(0, 1), cryIntensity: oneOf('gentle', 'moderate', 'loud', 'piercing'),
   settleInCotSkill: percent, heldToSleepHabit: percent,
+}), appearance: shape({
+  skin: oneOf('porcelain', 'sand', 'honey', 'chestnut', 'cocoa'), hair: oneOf('fuzz', 'tuft', 'curls', 'fringe'),
+  hairColour: oneOf('black', 'brown', 'copper', 'fair'), outfit: oneOf('marigold', 'sky', 'leaf', 'berry'),
 }) });
 const caregiverStats = shape({
   sootheAttempts: num(), sootheSuccesses: num(), avgTimeToComfortMinutes: num(), affinityScore: percent,

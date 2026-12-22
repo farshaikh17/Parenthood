@@ -212,7 +212,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   const skippedDays = skippedMs / 86400000;
   const hoursLabel = skippedDays >= 1
     ? `About ${Math.round(skippedDays + awayHours / 24)} days`
-    : awayHours >= 1 ? `${awayHours.toFixed(1)} hours` : `${Math.round(awayHours * 60)} minutes`;
+    : awayHours >= 1 ? `${Math.round(awayHours * 2) / 2} hour${Math.round(awayHours * 2) / 2 === 1 ? '' : 's'}` : `${Math.round(awayHours * 60)} minutes`;
   const summaryEvent: SimulationEvent = {
     id: makeId('away', settings.simulatedTimeMs),
     timestamp: settings.simulatedTimeMs,
