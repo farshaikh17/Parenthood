@@ -209,10 +209,14 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   const who = isTwoParent
     ? `${parents.find(p => p.id !== activeParentId)?.name || 'Your partner'} (simulated)`
     : 'Simulated baseline care';
-  const skippedDays = skippedMs / 86400000;
-  const hoursLabel = skippedDays >= 1
-    ? `About ${Math.round(skippedDays + awayHours / 24)} days`
-    : awayHours >= 1 ? `${Math.round(awayHours * 2) / 2} hour${Math.round(awayHours * 2) / 2 === 1 ? '' : 's'}` : `${Math.round(awayHours * 60)} minutes`;
+  // The whole time away, not just the part simulated minute by minute
+  const goneHours = rawSimMs / 3600000;
+  const some = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []);
+  const did = [...some(summary.feeds, 'feed'), ...some(summary.changes, 'nappy change'), ...some(summary.burps, 'burp'), ...some(summary.settles, 'settle')];
+  const didText = did.length > 1 ? `${did.slice(0, -1).join(', ')} and ${did[did.length - 1]}` : did[0];
+  const hoursLabel = goneHours >= 48
+    ? `About ${Math.round(goneHours / 24)} days`
+    : goneHours >= 1 ? `${Math.round(goneHours * 2) / 2} hour${Math.round(goneHours * 2) / 2 === 1 ? '' : 's'}` : `${Math.round(goneHours * 60)} minutes`;
   const summaryEvent: SimulationEvent = {
     id: makeId('away', settings.simulatedTimeMs),
     timestamp: settings.simulatedTimeMs,
@@ -221,7 +225,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
     source: 'autopilot',
     title: 'While you were away',
     description: autopilotOn
-      ? `${hoursLabel} passed.${skippedDays >= 1 ? ' Only the last day is shown in detail.' : ''} ${who} handled ${summary.feeds} feed${summary.feeds === 1 ? '' : 's'}, ${summary.changes} nappy change${summary.changes === 1 ? '' : 's'}, ${summary.burps} burp${summary.burps === 1 ? '' : 's'} and ${summary.settles} settle${summary.settles === 1 ? '' : 's'}. ${baby.name} is yours again now.`
+      ? `${hoursLabel} passed.${skippedMs > 3600000 ? ' Only the last day is shown in detail.' : ''} ${who} ${didText ? `handled ${didText}` : `kept an eye on ${baby.name}`}. ${baby.name} is yours again now.`
       : `${hoursLabel} passed with no care while you were away.`,
     educationalNote: EVENT_NOTES.away_summary.body,
     severity: 'info',

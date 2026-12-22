@@ -369,8 +369,3 @@ export type AppScreen =
   | 'settings'
   | 'journey_report';
 
-export interface ScheduledAlert {
-  atRealMs: number;
-  title: string;
-  body: string;
-}

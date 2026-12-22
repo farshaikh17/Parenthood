@@ -19,8 +19,13 @@ import {
   UserProfile 
 } from './types';
 import { recordTickEvents, SimulationEngine } from './simulation/engine';
+import { isNightAt } from './simulation/sleep';
+import { notNow } from './simulation/pacing';
+import { firstDay, firstKey, FirstKind } from './simulation/firstDay';
+import { download, reminderFile } from './utils/reminder';
+import { TellUs } from './components/TellUs';
 import { runAwayCatchup } from './simulation/autopilot';
-import { getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
+import { formatDevelopmentalAge, getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
 import { autoJournalEntry } from './simulation/report';
 import { acknowledgeEvent, applyCareEventOutcomes } from './simulation/eventOutcomes';
 import { accumulateAction, accumulateTickAcrossDays } from './simulation/dayLog';
@@ -68,7 +73,7 @@ import { DashboardScreen } from './screens/DashboardScreen';
 import { NeedsStatusScreen } from './screens/NeedsStatusScreen';
 import { ParentStatusScreen } from './screens/ParentStatusScreen';
 import { EventHistoryScreen } from './screens/EventHistoryScreen';
-import { JournalScreen } from './screens/JournalScreen';
+import { BookTab, JournalScreen } from './screens/JournalScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { JourneyReportScreen } from './screens/JourneyReportScreen';
 import { BackupControls } from './backup/BackupControls';
@@ -534,27 +539,24 @@ export default function App() {
     }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : CARE_MOMENT_MS);
   };
   const requestCare = (actionType: string) => {
+    if (!baby || !babyState) return;
+    const why = notNow(actionType, { baby, state: babyState, records: actionRecords, now: settings.simulatedTimeMs, parentId: userProfile?.activeParentId ?? parents[0]?.id ?? '' });
+    if (why) { setFeedback({ text: why, tone: 'neutral' }); return; }
     if (actionType === 'cuddle') {
       if (moment) return;
       setFeedback(null);
       setNightAlert(null);
       setCurrentScreen('dashboard');
       setHolding({ result: null });
-    } else if (actionType === 'play' && babyState && (babyState.isSleeping || ['active_crying', 'inconsolable'].includes(babyState.mood))) {
-      setFeedback({ text: babyState.isSleeping ? `${baby?.name} is asleep. Play later.` : `${baby?.name} is too upset to play. Something else first.`, tone: 'neutral' });
-    } else if (actionType === 'outing' && babyState && ['active_crying', 'inconsolable'].includes(babyState.mood)) {
-      setFeedback({ text: `${baby?.name} is too upset to go anywhere yet.`, tone: 'neutral' });
-    } else if (actionType === 'outing' && actionRecords.some(a => a.actionType === 'outing' && settings.simulatedTimeMs - a.timestamp < 3 * 3_600_000)) {
-      setFeedback({ text: "You've only just got everyone's coats off. Go out again later.", tone: 'neutral' });
     } else if (needsSheet(actionType)) setActiveActionModal(actionType);
     else startCare(actionType);
   };
-  // However short, being held counts once
-  const holdCounts = () => { if (holding && holding.result === null) setHolding({ result: performRef.current('cuddle') ?? '' }); };
+  const holdCounts = () => { if (holding) setHolding({ result: performRef.current('cuddle') ?? '' }); };
   const endHold = (cot: boolean) => {
-    if (holding && holding.result === null) performRef.current('cuddle');
+    // However short, being held counts for something
+    if (!cot && holding && holding.result === null) performRef.current('cuddle', { brief: true });
     setHolding(null);
-    if (cot) startCare('put_to_sleep');
+    if (cot) startCare('put_to_sleep', { fromArms: true });
   };
   const chooseInLife = (m: LifeMoment, choice: string) => {
     if (!baby) return '';
@@ -564,6 +566,14 @@ export default function App() {
     setParents(r.parents);
     setJournalEntries(prev => withLifeNote(prev, m, m.choices.find(c => c.id === choice)?.label ?? '', r.after, getCareDayNumber(baby, settings), dayLogs, new Date(settings.simulatedTimeMs).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })));
     return r.after;
+  };
+  const [bookTab, setBookTab] = useState<BookTab>('pictures');
+  const guide = baby && babyState ? firstDay(baby, babyState, actionRecords, settings.simulatedTimeMs, isNightAt(settings.simulatedTimeMs)) : null;
+  const rememberFirst = (kind: FirstKind) => setBaby(prev => prev && { ...prev, life: { ...lifeOf(prev), moments: { ...lifeOf(prev).moments, [firstKey(kind)]: 'done' } } });
+  const takeFirst = (kind: FirstKind) => {
+    if (kind === 'page') { rememberFirst(kind); setBookTab('journal'); setCurrentScreen('journal'); }
+    else if (kind === 'room') { rememberFirst(kind); setCurrentScreen('settings'); }
+    else if (kind !== 'hello') requestCare(kind);
   };
   const endBirthday = () => {
     setBirthday(false);
@@ -622,14 +632,7 @@ export default function App() {
 
   const handleExportBackup = () => {
     const content = encodeBackup({ ...snapshot, ...(shelf.length && { shelf }) });
-    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `parenthood-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    download(content, 'application/json', `parenthood-backup-${new Date().toISOString().slice(0, 10)}.json`);
   };
 
   const handleRestoreBackup = (data: AppSavedData) => {
@@ -715,7 +718,7 @@ export default function App() {
   };
 
   // A result belongs to the screen it happened on
-  const goTo = (screen: AppScreen) => { setFeedback(null); setCurrentScreen(screen); };
+  const goTo = (screen: AppScreen) => { setFeedback(null); setBookTab('pictures'); setCurrentScreen(screen); };
   const unreadEventsCount = events.filter(e => !e.resolved).length;
   const ageDays = baby ? getDevelopmentalAgeDays(baby) : 0;
   const careDay = baby ? getCareDayNumber(baby, settings) : 0;
@@ -795,8 +798,12 @@ export default function App() {
             lastCareAt={actionRecords.reduce((t, a) => (a.source === 'autopilot' ? t : Math.max(t, a.timestamp)), 0)}
             moment={moment}
             result={feedback}
-            life={nextMoment(baby, parents, settings.simulatedTimeMs)}
-            onLife={() => { setFeedback(null); setLiving(nextMoment(baby, parents, settings.simulatedTimeMs)); }}
+            life={nextMoment(baby, parents, settings.simulatedTimeMs, babyState.isSleeping)}
+            onLife={() => { setFeedback(null); setLiving(nextMoment(baby, parents, settings.simulatedTimeMs, babyState.isSleeping)); }}
+            guide={guide}
+            onFirst={takeFirst}
+            onHello={() => { if (guide && !lifeOf(baby).moments[firstKey('hello')]) rememberFirst('hello'); }}
+            onRemind={at => download(reminderFile(baby.name, Date.now() + (at - settings.simulatedTimeMs) / Math.max(1, settings.timeSpeed), Date.now(), location.origin + location.pathname), 'text/calendar', 'look-in.ics')}
             onCare={requestCare}
             onSwitchActiveParent={handleSwitchActiveParent}
             onResolveEvent={handleResolveEvent}
@@ -841,6 +848,7 @@ export default function App() {
 
         {currentScreen === 'journal' && baby && (
           <JournalScreen
+            openAt={bookTab}
             baby={baby}
             milestones={milestones}
             journalEntries={journalEntries}
@@ -875,6 +883,7 @@ export default function App() {
             babyName={baby?.name}
             roomChoices={baby && <RoomChoices baby={baby} onChange={room => setBaby(prev => prev && { ...prev, room })} />}
             onResetSimulation={handleResetSimulation}
+            tellUs={<TellUs about={`Parenthood ${__APP_VERSION__}${baby ? `, a baby ${formatDevelopmentalAge(getDevelopmentalAgeDays(baby))}, ${new Date(settings.simulatedTimeMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}.`} />}
             backupControls={<BackupControls onRestore={handleRestoreBackup} onExport={handleExportBackup} />}
           />
         )}
@@ -911,6 +920,7 @@ export default function App() {
           baby={baby}
           babyState={babyState}
           unitSystem={settings.unitSystem}
+          hour={new Date(settings.simulatedTimeMs).getHours()}
           onClose={() => setActiveActionModal(null)}
           onStart={startCare}
         />
@@ -954,6 +964,7 @@ export default function App() {
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}
+          mood={babyState.mood}
           cryIntensity={ensurePersonality(baby).cryIntensity}
           soundEnabled={settings.soundEffectsEnabled}
           onGoToBaby={() => { setNightAlert(null); setCurrentScreen('dashboard'); }}

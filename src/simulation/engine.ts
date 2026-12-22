@@ -26,6 +26,7 @@ import {
 import { EVENT_NOTES, MILESTONE_NOTES } from '../content/copy';
 import { formatVolume } from '../utils/units';
 import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE, getDevelopmentalAgeDays } from './clock';
+import { HEAVY_AFTER_MINUTES, isCrying, keptAwakeBy, minutesUntilTired, moodOf, nappyBothers, sleepDrive, TIRED, TOO_HUNGRY, TOO_WINDY, wokeBecause } from './sleep';
 import { describeBaby, driftAfterSleepAction, ensurePersonality, preferredCaregiver } from './personality';
 
 /** Stable-enough IDs based on simulation time (not wall clock) plus a short random suffix. */
@@ -244,7 +245,6 @@ export class SimulationEngine {
       const snifflyNow = nextState.healthState === 'sniffles' && (nextState.healthUntil || 0) > simTime;
       const cycleMinutes = tune.sleepCycleMinutes * (tempConfig.sleepCycleDurationMinutes / 50) * (snifflyNow ? 0.75 : 1); // temperament scales cycle length; a blocked nose fragments sleep
       const hungerWakeThreshold = isNighttime ? tune.hungerWakeNight : tune.hungerWakeDay;
-      const diaperWakeThreshold = isNighttime ? 75 : 70;
       const gasWakeThreshold = isNighttime ? 65 : 60;
 
       // Natural waking: at the end of a cycle, if rested enough, the baby may wake (chance grows with restedness).
@@ -259,7 +259,7 @@ export class SimulationEngine {
       const naturalWake = atCycleBoundary && (Math.random() < wakeChance || nextState.sleepMinutesElapsed >= maxStretch);
 
       const distressWake = nextState.hunger > hungerWakeThreshold ||
-                           nextState.diaperSoiled > diaperWakeThreshold ||
+                           nappyBothers(nextState) ||
                            nextState.gasDiscomfort > gasWakeThreshold;
 
       if (naturalWake || distressWake) {
@@ -284,7 +284,7 @@ export class SimulationEngine {
               title: isSleepRegression ? 'A rough night' : 'Night waking',
               description: isSleepRegression
                 ? `${baby.name} woke between sleep cycles during a rough patch of sleep.`
-                : `${baby.name} woke up at night (${new Date(simTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}) and needs you.`,
+                : `${baby.name} woke at ${new Date(simTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ${wokeBecause(nextState)}`,
               educationalNote: isSleepRegression ? EVENT_NOTES.sleep_regression.body : EVENT_NOTES.night_waking.body,
               severity: 'warning',
               resolved: false
@@ -297,12 +297,18 @@ export class SimulationEngine {
       nextState.sleepMinutesElapsed = 0;
 
       // At night a comfortable, fed baby may drift back to sleep on their own (more likely as they get older)
-      if (isNighttime && nextState.comfort > 70 && nextState.hunger < 50 && nextState.awakeMinutesElapsed > 10) {
+      if (isNighttime && nextState.comfort > 70 && nextState.hunger < 50 && !nappyBothers(nextState) && nextState.awakeMinutesElapsed > 10) {
         const selfSettlePerMinute = stage === 'newborn' ? 0.015 : stage === 'social_infant' ? 0.025 : 0.035;
         if (Math.random() < selfSettlePerMinute * deltaMinutes) {
           nextState.isSleeping = true;
           nextState.sleepMinutesElapsed = 0;
         }
+      }
+
+      // By day, a baby this tired with nothing else wrong gives in eventually, with or without help
+      if (!isNighttime && nextState.sleepiness > 85 && nextState.hunger <= TOO_HUNGRY && nextState.gasDiscomfort <= TOO_WINDY && !nappyBothers(nextState) && Math.random() < 0.025 * deltaMinutes) {
+        nextState.isSleeping = true;
+        nextState.sleepMinutesElapsed = 0;
       }
 
       // Sleepiness reaches 100 at ~1.6× the comfortable wake window (over-tired territory beyond the window)
@@ -339,9 +345,13 @@ export class SimulationEngine {
 
     // 4. Diaper Soiling (Random chance based on elapsed time)
     const minutesSinceDiaper = (simTime - nextState.lastDiaperTimestamp) / (60 * 1000);
-    if (minutesSinceDiaper > 120 && Math.random() < (0.015 * deltaMinutes)) {
+    // Babies past the newborn weeks rarely fill a nappy in their sleep, and wee less at night
+    const asleepNow = nextState.isSleeping;
+    const soilRate = asleepNow && isNighttime && stage !== 'newborn' ? 0.007 : 0.015;
+    const asleepPoo = stage === 'newborn' ? 0.2 : isNighttime ? 0.03 : 0.1;
+    if (minutesSinceDiaper > 120 && Math.random() < soilRate * deltaMinutes) {
       if (nextState.diaperType === 'clean') {
-        const isDirty = Math.random() < 0.4;
+        const isDirty = Math.random() < (asleepNow ? asleepPoo : 0.4);
         nextState.diaperType = isDirty ? 'dirty' : 'wet';
         nextState.diaperSoiled = isDirty ? 85 : 55;
 
@@ -362,8 +372,8 @@ export class SimulationEngine {
         }
       } else {
         // Each further wee or poo adds a set amount, so the pace doesn't depend on how long a tick is
-        const poo = Math.random() < 0.3;
-        nextState.diaperSoiled = poo ? Math.max(85, nextState.diaperSoiled) : Math.min(100, nextState.diaperSoiled + 25);
+        const poo = Math.random() < (asleepNow ? asleepPoo : 0.3);
+        nextState.diaperSoiled = poo ? Math.max(85, nextState.diaperSoiled) : Math.min(nextState.diaperType === 'wet' ? 90 : 100, nextState.diaperSoiled + 25);
         if (poo) nextState.diaperType = nextState.diaperType === 'dirty' ? 'dirty' : 'both';
       }
     }
@@ -383,7 +393,7 @@ export class SimulationEngine {
     // 6. Comfort Calculation
     // Comfort: a content baby tolerates mild hunger/tiredness; distress ramps once needs are clearly unmet
     const hungerPenalty = Math.max(0, (nextState.hunger - 55) * 1.6);
-    const solidFoodPenalty = (ageDays >= SOLIDS_MIN_AGE_DAYS && (nextState.solidFoodHunger || 0) > 60) ? ((nextState.solidFoodHunger || 0) - 60) * 0.3 : 0;
+    const solidFoodPenalty = (!isNighttime && ageDays >= SOLIDS_MIN_AGE_DAYS && (nextState.solidFoodHunger || 0) > 60) ? ((nextState.solidFoodHunger || 0) - 60) * 0.3 : 0;
     const diaperPenalty = Math.max(0, (nextState.diaperSoiled - 45) * 0.9);
     const gasPenalty = Math.max(0, (nextState.gasDiscomfort - 20) * 0.8);
     const overtiredPenalty = nextState.sleepiness > 70 && !nextState.isSleeping ? (nextState.sleepiness - 70) * 1.8 : 0;
@@ -399,27 +409,10 @@ export class SimulationEngine {
     nextState.comfort = Math.max(0, Math.min(100, 100 - totalDistress + nextState.comfortModifier));
 
     // 7. Mood is derived from comfort (and, when content, from tiredness/hunger). Never randomised.
-    let calculatedMood: BabyMood = 'quiet_alert';
-
-    if (nextState.isSleeping) {
-      calculatedMood = nextState.comfort > 60 ? 'sleeping_deep' : 'sleeping_light';
-      nextState.cryingMinutesContinuous = 0;
-    } else if (nextState.comfort > 70) {
-      const playThreshold = stage !== 'newborn' ? 65 : 75;
-      if (nextState.sleepiness > 65) calculatedMood = 'drowsy';
-      else if (nextState.comfort > playThreshold && nextState.hunger < 50 && nextState.sleepiness < 55 && (nextState.awakeMinutesElapsed > 10 || stage !== 'newborn')) calculatedMood = 'playful';
-      else calculatedMood = 'quiet_alert';
-      nextState.cryingMinutesContinuous = 0;
-    } else if (nextState.comfort > 45) {
-      calculatedMood = 'fussy';
-      nextState.cryingMinutesContinuous += deltaMinutes * 0.5; // grizzling, not full crying
-    } else if (nextState.comfort > 20) {
-      calculatedMood = 'active_crying';
-      nextState.cryingMinutesContinuous += deltaMinutes;
-    } else {
-      calculatedMood = 'inconsolable';
-      nextState.cryingMinutesContinuous += deltaMinutes;
-    }
+    const calculatedMood: BabyMood = moodOf(nextState, stage, isNighttime);
+    if (calculatedMood === 'fussy') nextState.cryingMinutesContinuous += deltaMinutes * 0.5; // grizzling, not full crying
+    else if (isCrying(calculatedMood)) nextState.cryingMinutesContinuous += deltaMinutes;
+    else nextState.cryingMinutesContinuous = 0;
     nextState.mood = calculatedMood;
 
     // Trigger crying spell event if crying persists > 5 minutes
@@ -641,6 +634,11 @@ export class SimulationEngine {
     let unneeded = false;
     let feedback = '';
     let life = baby.life;
+    const night = isNighttimeHour(new Date(simTime).getHours(), settings);
+    const nowAwake = () => { nextState.isSleeping = false; nextState.sleepMinutesElapsed = 0; nextState.awakeMinutesElapsed = 0; };
+    const nowAsleep = () => { nextState.isSleeping = true; nextState.sleepMinutesElapsed = 0; nextState.awakeMinutesElapsed = 0; nextState.cryingMinutesContinuous = 0; };
+    // Put down too soon: properly unsettled for a while, so they need picking up again
+    const unsettled = () => { nextState.comfort = Math.min(nextState.comfort, 60); nextState.comfortModifier = -40; };
     const deltaSummary: any = {};
 
     const isSoothingAction = ['cuddle', 'rock', 'feed', 'feed_solids', 'put_to_sleep', 'burp', 'change_diaper', 'bathe'].includes(actionType);
@@ -667,6 +665,12 @@ export class SimulationEngine {
       case 'feed': {
         // Canonical volume is millilitres. ~30 ml reduces hunger by ~25 points.
         const feedAmountMl: number = Math.max(0, Number(actionParams.amountMl) || (baby.currentWeightGrams > 4500 ? 120 : 75));
+        if (state.isSleeping && state.hunger < 35) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `${baby.name} is fast asleep and didn't want it. Milk will keep.`;
+          break;
+        }
         if (state.hunger < 15) {
           unneeded = true;
           effectiveness = 'ineffective';
@@ -685,7 +689,7 @@ export class SimulationEngine {
         
         effectiveness = reduction > 30 ? 'excellent' : 'moderate';
         const hungerAfter = nextState.hunger;
-        feedback = `${baby.name} ${actionParams.method === 'nursing' ? 'nursed for a while' : `took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}`}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${hungerAfter > 40 ? ' Still seems hungry.' : ' Hunger eased.'} A burp may be needed.`;
+        feedback = `${baby.name} ${actionParams.method === 'nursing' ? 'nursed for a while' : `took ${formatVolume(feedAmountMl, settings.unitSystem || 'imperial')}`}${state.isSleeping ? ' and slept through it' : ''}.${snifflyFeed ? ' Kept breaking off to breathe through the blocked nose.' : ''}${hungerAfter > 40 ? ' Still seems hungry.' : ' Hunger eased.'} A burp may be needed.`;
         
         deltaSummary.hunger = -reduction;
         deltaSummary.gas = +25;
@@ -700,7 +704,7 @@ export class SimulationEngine {
         } else if (actionParams.foodId && state.isSleeping) {
           unneeded = true;
           effectiveness = 'ineffective';
-          feedback = `${baby.name} is asleep. Lunch will keep.`;
+          feedback = `${baby.name} is asleep. Food will keep.`;
         } else if (actionParams.foodId && state.lastSolidsTimestamp !== undefined && simTime - state.lastSolidsTimestamp < 90 * 60_000) {
           unneeded = true;
           effectiveness = 'ineffective';
@@ -730,7 +734,7 @@ export class SimulationEngine {
           unneeded = true;
           effectiveness = 'ineffective';
           nextState.lastBurpedTimestamp = simTime;
-          feedback = `Patted ${baby.name}'s back. There was no wind to bring up.`;
+          feedback = `Patted ${baby.name}'s back. There was no wind to bring up.${state.isSleeping ? ' They slept on.' : ''}`;
           break;
         }
         const gasRelief = Math.min(nextState.gasDiscomfort, 45 * tempConfig.soothabilityMultiplier);
@@ -739,7 +743,7 @@ export class SimulationEngine {
         nextState.comfort = Math.min(100, nextState.comfort + 15);
         
         effectiveness = gasRelief > 10 ? 'excellent' : 'moderate';
-        feedback = gasRelief > 10 ? `Patted ${baby.name}'s back. A burp came up.` : `Patted ${baby.name}'s back. Nothing much came up this time.`;
+        feedback = gasRelief > 10 ? `Patted ${baby.name}'s back. A burp came up${state.isSleeping ? ', and they slept on' : ''}.` : `Patted ${baby.name}'s back. Nothing much came up this time.`;
         
         deltaSummary.gas = -gasRelief;
         deltaSummary.comfort = +15;
@@ -750,7 +754,7 @@ export class SimulationEngine {
         if (state.diaperType === 'clean' && state.diaperSoiled < 20) {
           unneeded = true;
           effectiveness = 'ineffective';
-          feedback = `Checked ${baby.name}'s nappy. It was still clean and dry, so no change was needed.`;
+          feedback = `Checked ${baby.name}'s nappy. It was still clean and dry, so no change was needed.${state.isSleeping ? ' They slept on.' : ''}`;
           break;
         }
         nextState.diaperSoiled = 0;
@@ -759,7 +763,10 @@ export class SimulationEngine {
         nextState.comfort = Math.min(100, nextState.comfort + 30);
         
         effectiveness = 'excellent';
-        feedback = `Changed ${baby.name} into a clean nappy.`;
+        if (state.isSleeping && !isAutopilot && Math.random() < 0.35) {
+          nowAwake();
+          feedback = `Changed ${baby.name} into a clean nappy. It was the cold wipe that did it. They're awake.`;
+        } else feedback = `Changed ${baby.name} into a clean nappy.${state.isSleeping ? ' They slept through the whole thing.' : ''}`;
         
         deltaSummary.comfort = +30;
         break;
@@ -767,29 +774,40 @@ export class SimulationEngine {
 
       case 'rock':
       case 'cuddle': {
-        if (state.comfort >= 90 && !state.isSleeping && simTime - state.lastSootherTimestamp < 5 * 60 * 1000) {
+        if (state.isSleeping) {
+          unneeded = true;
+          effectiveness = 'moderate';
+          feedback = `${baby.name} sleeps on, heavy against your shoulder.`;
+          break;
+        }
+        const heldTired = TIRED - (personality.heldToSleepHabit - 30) * 0.2;
+        if (state.comfort >= 90 && sleepDrive(state, night) < heldTired && simTime - state.lastSootherTimestamp < 5 * 60 * 1000) {
           unneeded = true;
           effectiveness = 'moderate';
           feedback = `${baby.name} is already content in your arms.`;
           break;
         }
-        const soothingBoost = Math.round(35 * tempConfig.soothabilityMultiplier * nonPreferredPenalty);
+        const soothingBoost = Math.round((actionParams.brief ? 12 : 35) * tempConfig.soothabilityMultiplier * nonPreferredPenalty);
         nextState.comfort = Math.min(100, nextState.comfort + soothingBoost);
         nextState.lastSootherTimestamp = simTime;
         nextState.cryingMinutesContinuous = Math.max(0, nextState.cryingMinutesContinuous - 5);
 
-        // If very sleepy and comfortable, might drift to sleep
-        // Babies used to being held fall asleep in arms more readily
-        const heldThreshold = 55 - (personality.heldToSleepHabit - 30) * 0.2;
-        if (nextState.sleepiness > heldThreshold && nextState.hunger < 55 && nextState.gasDiscomfort < 40) {
-          nextState.isSleeping = true;
-          nextState.sleepMinutesElapsed = 0;
-          nextState.mood = 'sleeping_light';
+        // Babies used to being held fall asleep in arms a little more readily
+        const awakeBecause = keptAwakeBy(nextState, night, 'arms', heldTired);
+        if (actionParams.brief) {
+          feedback = nextState.comfort > 60 ? `A quick cuddle. ${baby.name} liked it.` : `Put ${baby.name} down again. They weren't finished being held.`;
+        } else if (!awakeBecause) {
+          nowAsleep();
           personality = driftAfterSleepAction(personality, 'held_to_sleep');
           feedback = `${baby.name} relaxed against your chest and drifted off to sleep.`;
           effectiveness = 'excellent';
         } else {
-          feedback = `Held ${baby.name} close. ${nextState.comfort > 60 ? 'They settled a little.' : 'They are still unsettled.'}`;
+          const calm = nextState.comfort > 60;
+          feedback = awakeBecause === 'hunger' ? `Held ${baby.name} close. They keep turning towards your arm, mouth open.`
+            : awakeBecause === 'wind' ? `Held ${baby.name} close. Their knees keep coming up. It's the tummy.`
+            : awakeBecause === 'nappy' ? `Held ${baby.name} close. The nappy is bothering them.`
+            : awakeBecause === 'upset' ? `Held ${baby.name} close. Still upset, but a bit less. Keep going.`
+            : calm ? `Held ${baby.name} close. Content, and wide awake.` : `Held ${baby.name} close. They are still unsettled.`;
           effectiveness = 'moderate';
         }
 
@@ -798,32 +816,57 @@ export class SimulationEngine {
       }
 
       case 'put_to_sleep': {
-        if (nextState.hunger > 60) {
-          feedback = `${baby.name} won't settle in the cot. They root and fuss when put down.`;
-          effectiveness = 'ineffective';
-        } else if (nextState.gasDiscomfort > 55) {
-          feedback = `${baby.name} squirms and pulls their legs up when put down. Something is uncomfortable.`;
-          effectiveness = 'ineffective';
-        } else if (nextState.sleepiness < 30) {
-          feedback = `${baby.name} is wide awake and looks around. Not ready for sleep yet.`;
-          effectiveness = 'ineffective';
-        } else {
-          // Settling in the cot is a learned thing: a baby usually held to sleep protests more; practice makes it easier
-          const cotSkill = personality.settleInCotSkill - personality.heldToSleepHabit * 0.5;
-          const refuseChance = Math.max(0.05, Math.min(0.6, 0.35 - cotSkill / 200 - (nextState.sleepiness - 50) / 200));
-          if (Math.random() < refuseChance && !isAutopilot) {
+        const drive = sleepDrive(state, night);
+        const cotSkill = personality.settleInCotSkill - personality.heldToSleepHabit * 0.5;
+        if (state.isSleeping) {
+          if (!actionParams.fromArms) {
+            unneeded = true;
+            effectiveness = 'moderate';
+            feedback = `${baby.name} is asleep in the cot already. You leave well alone.`;
+            break;
+          }
+          // Moving a sleeping baby. Heavy ones mostly don't notice.
+          const heavy = state.sleepMinutesElapsed >= HEAVY_AFTER_MINUTES;
+          if (Math.random() < Math.max(0.05, Math.min(0.5, 0.4 - cotSkill / 250)) * (heavy ? 0.3 : 1)) {
+            nowAwake();
+            unsettled();
             personality = driftAfterSleepAction(personality, 'put_to_sleep_fail');
-            feedback = `Put ${baby.name} down — they startled awake and started fussing as soon as your hands left them.`;
+            feedback = `Halfway down, ${baby.name}'s eyes opened, and that was that.${heavy ? ' Bad luck. Hold them and try again.' : ' They needed another minute in your arms first.'}`;
             effectiveness = 'ineffective';
           } else {
-            nextState.isSleeping = true;
-            nextState.sleepMinutesElapsed = 0;
-            nextState.comfort = Math.min(100, nextState.comfort + 10);
             personality = driftAfterSleepAction(personality, 'put_to_sleep_ok');
-            feedback = `Put ${baby.name} down on their back in the cot. They drifted off.`;
+            feedback = `Down on their back in the cot, very slowly, and your hands away one finger at a time. ${baby.name} is still asleep.`;
             effectiveness = 'excellent';
-            deltaSummary.sleepiness = 0;
           }
+          break;
+        }
+        const found = keptAwakeBy(state, night, 'cot');
+        // The simulated carer puts in the time it takes; only a real need stops them
+        const why = isAutopilot && (found === 'upset' || found === 'awake') ? null : found;
+        if (why) {
+          effectiveness = 'ineffective';
+          feedback = why === 'hunger' ? `${baby.name} won't settle in the cot. They root and fuss until you pick them up again.`
+            : why === 'wind' ? `${baby.name} squirms and pulls their legs up when put down, so you pick them up again. Something is uncomfortable.`
+            : why === 'nappy' ? `${baby.name} wriggled and grizzled in the cot, so out they come again. That nappy is bothering them.`
+            : why === 'upset' ? `${baby.name} is too upset${state.sleepiness > 80 ? ' and too tired' : ''} to settle alone, so out they come again. They want holding first.`
+            : state.sleepiness < 30 ? `${baby.name} is wide awake, and glad to be out of the cot again. Maybe in about ${minutesUntilTired(state, STAGE_TUNING[stage].wakeWindowMinutes)} minutes.`
+            : `${baby.name} kicked at the sheet and looked round for you, so out they come again. Not tired enough yet. Maybe in about ${minutesUntilTired(state, STAGE_TUNING[stage].wakeWindowMinutes)} minutes.`;
+          break;
+        }
+        // Settling in the cot is a learned thing: a baby usually held to sleep protests more; practice makes it easier
+        const refuseChance = Math.max(0.05, Math.min(0.6, 0.35 - cotSkill / 200 - (drive - 50) / 200 + (state.sleepiness > 85 ? 0.15 : 0)));
+        if (Math.random() < refuseChance && !isAutopilot) {
+          unsettled();
+          personality = driftAfterSleepAction(personality, 'put_to_sleep_fail');
+          feedback = `Nearly. ${baby.name}'s eyes flew open as your hands left them, so out they come again, grizzling. They want holding.`;
+          effectiveness = 'ineffective';
+        } else {
+          nowAsleep();
+          nextState.comfort = Math.min(100, nextState.comfort + 10);
+          personality = driftAfterSleepAction(personality, 'put_to_sleep_ok');
+          feedback = `Put ${baby.name} down on their back in the cot. They drifted off.`;
+          effectiveness = 'excellent';
+          deltaSummary.sleepiness = 0;
         }
         break;
       }
@@ -875,10 +918,16 @@ export class SimulationEngine {
           ...was, outings: was.outings + 1, seen: [...was.seen, ...fresh],
           firstOutingDay: was.firstOutingDay ?? Math.max(0, Math.floor((simTime - baby.birthTimestamp) / 86400000)),
         };
-        nextState.sleepiness = Math.min(100, nextState.sleepiness + 12);
-        nextState.comfort = Math.min(100, nextState.comfort + 18);
+        if (!state.isSleeping) {
+          nextState.sleepiness = Math.min(100, nextState.sleepiness + 12);
+          nextState.comfort = Math.min(100, nextState.comfort + 18);
+        }
         nextParents = nextParents.map(p => (p.id === activeParentId ? { ...p, stressLevel: Math.max(0, p.stressLevel - 12) } : p));
-        feedback = fresh.length ? `Home again. ${baby.name} saw ${fresh.length === 1 ? 'something new' : `${fresh.length} new things`} today.` : `Home again. The air did you both good.`;
+        const noddedOff = !state.isSleeping && !keptAwakeBy(nextState, night, 'arms') && Math.random() < 0.7;
+        if (noddedOff) nowAsleep();
+        feedback = state.isSleeping ? `Home again. ${baby.name} slept the whole way there and the whole way back. You move them to the cot, holding your breath.`
+          : noddedOff ? `${baby.name} nodded off two minutes from home. You get them into the cot without either of you breathing.`
+          : fresh.length ? `Home again. ${baby.name} saw ${fresh.length === 1 ? 'something new' : `${fresh.length} new things`} today.` : `Home again. The air did you both good.`;
         effectiveness = 'excellent';
         break;
       }
@@ -909,15 +958,15 @@ export class SimulationEngine {
         if (nextState.isSleeping) cues.push('sleeping' + (nextState.comfort < 50 ? ', stirring and twitching' : ' peacefully'));
         else {
           if (nextState.cryingMinutesContinuous > 5) cues.push(`crying for about ${Math.round(nextState.cryingMinutesContinuous)} minutes`);
-          if (nextState.hunger > 60) cues.push('rooting and sucking on hands');
-          if (nextState.gasDiscomfort > 45) cues.push('pulling legs up and squirming');
-          if (nextState.sleepiness > 70) cues.push('rubbing eyes, yawning, staring blankly');
-          if (nextState.diaperSoiled > 50) cues.push(`nappy feels ${nextState.diaperType === 'dirty' || nextState.diaperType === 'both' ? 'dirty' : 'wet'}`);
+          if (nextState.hunger > TOO_HUNGRY) cues.push('rooting and sucking on hands');
+          if (nextState.gasDiscomfort > 30) cues.push('pulling legs up and squirming');
+          if (sleepDrive(nextState, night) >= TIRED) cues.push('rubbing eyes, yawning, staring blankly');
+          if (nextState.diaperSoiled > 45) cues.push(`nappy feels ${nextState.diaperType === 'dirty' || nextState.diaperType === 'both' ? 'dirty' : 'wet'}`);
           if (nextState.healthState === 'sniffles' && (nextState.healthUntil || 0) > simTime) cues.push('snuffly, breathing through the mouth, a bit of a runny nose');
           if (nextState.healthState === 'unsettled_tummy' && (nextState.healthUntil || 0) > simTime) cues.push('tummy feels tight, lots of wriggling');
           if (cues.length === 0) cues.push('calm and alert, looking around');
         }
-        feedback = `${describeBaby(baby, nextState, stage)} You watch ${baby.name} for a moment: ${cues.join('; ')}.`;
+        feedback = `${describeBaby(baby, nextState, stage)} You watch ${baby.name} for a moment: ${cues.join('; ')}.${!nextState.isSleeping && sleepDrive(nextState, night) < TIRED && nextState.comfort > 70 ? ` Not tired yet. Maybe in about ${minutesUntilTired(nextState, STAGE_TUNING[stage].wakeWindowMinutes)} minutes.` : ''}`;
         effectiveness = 'moderate';
         break;
       }
@@ -956,6 +1005,9 @@ export class SimulationEngine {
     if (comfortGain > 0) {
       nextState.comfortModifier = clampModifier((state.comfortModifier ?? 0) + comfortGain);
     }
+
+    // The picture changes with the words, not a second later
+    nextState.mood = moodOf(nextState, stage, night);
 
     // Deterministic Caregiver Memory & Effectiveness Update (never for autopilot care, nor for care the baby didn't need)
     if (isSoothingAction && !isAutopilot && !unneeded) {

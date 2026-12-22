@@ -6,6 +6,7 @@
 import { Baby, Parent, RoomStyle } from '../types';
 import { roomOf } from '../scene/roomStyle';
 import { lifeOf } from '../simulation/life';
+import { weatherAt } from '../scene/outside';
 
 /**
  * LIFE MOMENTS
@@ -24,6 +25,8 @@ export interface LifeMoment {
   /** Only if an earlier choice was made. */
   follows?: { id: string; choice?: string[] };
   title: string; text: (c: Ctx) => string; choices: Choice[];
+  /** Part of the first day, when there's time to look round: doesn't use up the wait before the next one. */
+  first?: true;
   /** Plain real-world information shown under the result. */
   note?: string;
 }
@@ -32,6 +35,34 @@ export const TOYS: Record<string, string> = { rabbit: 'the rabbit', whale: 'the 
 export const SONGS_SUNG: Record<string, string> = { lullaby: 'the lullaby', chorus: 'that one chorus', advert: 'the sofa advert' };
 
 export const MOMENTS: LifeMoment[] = [
+  { id: 'fingers', from: 0, until: 3, art: 'photo', first: true, title: 'Ten of them',
+    text: c => `You have counted ${c.n}'s fingers. Ten. You count them again, because nobody is going to stop you.`,
+    choices: [
+      { id: 'toes', label: 'Do the toes as well', after: () => 'Also ten. One of them is so small it might be a rumour.', stress: -3 },
+      { id: 'compare', label: 'Hold your hand next to theirs', after: c => `The whole of ${c.n}'s hand fits on your palm with room for another one.`, stress: -3 },
+      { id: 'head', label: 'Smell the top of their head', after: () => 'Nobody can explain that smell. You go back for more.', stress: -4 },
+    ] },
+  { id: 'nowwhat', from: 0, until: 3, art: 'sofa', first: true, title: 'Now what?',
+    text: c => `${c.n} is asleep. The room is quiet. You look round for whoever is in charge.`,
+    choices: [
+      { id: 'sit', label: 'Sit down', after: () => 'You sit. You had forgotten about sitting. It is tremendous.', energy: 4, stress: -3 },
+      { id: 'tidy', label: 'Tidy something', after: () => 'You move a muslin from one chair to another chair. Better.', confidence: 2 },
+      { id: 'stare', label: 'Look at the baby', after: c => `You were going to do it for a minute. ${c.n} frowns at something in a dream. Twenty minutes go.`, stress: -5 },
+    ] },
+  { id: 'tellfirst', from: 0, until: 3, art: 'phone', first: true, title: 'Who hears first?',
+    text: () => 'Your phone has been face down since it happened. Out there, nobody knows yet.',
+    choices: [
+      { id: 'ring', label: 'Ring someone', after: () => 'Neither of you says anything useful for about a minute. It is a very good phone call.', stress: -5 },
+      { id: 'photo', label: 'One photo, no words', after: () => 'It goes. Three dots appear at once, then stop, then appear again.', stress: -3 },
+      { id: 'nobody', label: 'Nobody, just yet', after: c => `Ten more minutes of being the only people in the world who know about ${c.n}.`, stress: -5 },
+    ] },
+  { id: 'checking', from: 0, until: 3, art: 'moon', first: true, title: 'Just checking',
+    text: () => 'You have come in to make sure they are breathing. This is the fourth time. The other three were fine.',
+    choices: [
+      { id: 'stay', label: 'Wait for one more breath', after: () => 'There it is. And one for luck.', stress: -4 },
+      { id: 'chair', label: 'Bring the chair in here', after: () => 'It was always going to end up in here.', stress: -4 },
+      { id: 'go', label: 'Go and lie down', after: () => 'You lie there, listening. Fifth time.', energy: 3 },
+    ], note: 'A newborn\'s breathing is often uneven, with short pauses. If a real baby is struggling to breathe, turns blue or grey, or is hard to wake, call emergency services straight away.' },
   { id: 'looks', from: 0, until: 20, art: 'photo', title: 'Everyone has a view',
     text: c => `You send one photo of ${c.n}. Eleven replies in four minutes, all about who ${c.n} looks like.`,
     choices: [
@@ -75,13 +106,13 @@ export const MOMENTS: LifeMoment[] = [
       { id: 'mute', label: 'Mute them for a month', after: () => 'A small button. A great peace.', stress: -7, confidence: 2 },
     ] },
   { id: 'score', from: 20, until: 60, art: 'moon', home: 'two', title: 'Whose turn is it?',
-    text: c => `3:12. You are both awake. You both know you are both awake. ${c.other} is breathing the way people breathe when they are pretending.`,
+    text: c => `The middle of the night. You are both awake. You both know you are both awake. ${c.other} is breathing the way people breathe when they are pretending.`,
     choices: [
       { id: 'go', label: 'Get up', after: c => `When you come back, ${c.other} says "thank you" into the pillow. So: not asleep, then.`, energy: -6, otherStress: -6 },
       { id: 'nudge', label: 'A gentle nudge', after: c => `${c.other} goes. You lie there listening to them both down the corridor, and don't sleep either.`, energy: 3, otherStress: 4 },
       { id: 'laugh', label: '"I know you\'re awake"', after: () => 'A pause. Then both of you, helpless, laughing into the duvet as quietly as you can.', stress: -8, otherStress: -8 },
     ] },
-  { id: 'alone', from: 20, until: 60, art: 'phone', home: 'one', title: 'Three in the morning',
+  { id: 'alone', from: 20, until: 60, art: 'phone', home: 'one', title: 'Everyone else is asleep',
     text: () => 'There is nobody to nudge. Your phone is the only other light in the building.',
     choices: [
       { id: 'group', label: 'Post "anyone up?"', after: () => 'Four replies in a minute. There is a whole city of you.', stress: -8 },
@@ -110,7 +141,7 @@ export const MOMENTS: LifeMoment[] = [
       { id: 'look', label: `Look at your own baby`, after: c => `${c.n} is looking at you. Not at the ceiling, or the light. You.`, stress: -5, confidence: 4 },
     ], note: 'Babies do things at very different times. If something about a real baby worries you, ask. Nobody minds.' },
   { id: 'evening', from: 60, until: 110, art: 'sofa', home: 'two', title: 'An evening',
-    text: c => `${c.n} is asleep. It is 8:40. You and ${c.other} sit on the sofa and look at each other like people meeting on a train.`,
+    text: c => `${c.n} is asleep. It isn't even late. You and ${c.other} sit on the sofa and look at each other like people meeting on a train.`,
     choices: [
       { id: 'talk', label: 'Talk about anything but the baby', after: c => `You last eleven minutes. Then ${c.other} shows you a picture of the baby, who is next door.`, stress: -6, otherStress: -6 },
       { id: 'film', label: 'Put a film on', after: () => 'You are both asleep before the title. It is the best evening in months.', energy: 8, otherStress: -5 },
@@ -208,7 +239,7 @@ export const MOMENTS: LifeMoment[] = [
       { id: 'look', label: 'Look at the baby', after: c => `${c.n}, in the doorway, clapping. You both take a bow.`, stress: -7, otherStress: -7 },
     ] },
   { id: 'other_parent', from: 318, until: 360, art: 'phone', title: 'Somebody new',
-    text: () => 'A message, 3:07 a.m., from someone whose baby is two weeks old. "Does it get easier?"',
+    text: () => 'A message, sent at 3:07 in the morning, from someone whose baby is two weeks old. "Does it get easier?"',
     choices: [
       { id: 'yes', label: '"Yes"', after: () => 'You look at the word for a while. You check whether it is true. It is.', confidence: 6 },
       { id: 'different', label: '"It gets different"', after: () => '"OK," they write. Then: "Are you up too?" You are. You stay up a bit longer.', confidence: 5 },
@@ -266,7 +297,7 @@ export const MOMENTS: LifeMoment[] = [
       { id: 'sit', label: 'Sit down, fast, while you can', after: () => 'When you wake up there is a blanket over you, and somebody has done the washing-up.', energy: 10, stress: -4 },
     ] },
   { id: 'sunrise', from: 44, until: 98, art: 'sunrise', title: 'That time again',
-    text: c => `5:20. You and ${c.n} are at the window. The sky is doing something enormous and pink, and nobody else has got up for it.`,
+    text: c => `It is very early. You and ${c.n} are at the window. The sky is doing something enormous and pink, and nobody else has got up for it.`,
     choices: [
       { id: 'look', label: 'Watch all of it', after: c => `You never used to see these. You wouldn't have chosen this. ${c.n} leans on you, and looks.`, stress: -8 },
       { id: 'photo', label: 'Take a photo', after: () => 'It comes out as a small orange smear. You keep it, because you know what it was.', stress: -4 },
@@ -280,14 +311,14 @@ export const MOMENTS: LifeMoment[] = [
       { id: 'try', label: 'Try once more', after: c => `One arm. ${c.n} looks at you with great patience. You both know.`, stress: -4 },
     ] },
   { id: 'wet', from: 95, until: 145, art: 'tent', title: 'Nowhere to be',
-    text: () => 'It has rained since yesterday. The walls have moved in slightly. It is ten past nine in the morning.',
+    text: () => 'It has rained since yesterday. The walls have moved in slightly. There is a great deal of today left.',
     choices: [
       { id: 'tent', label: 'Build a tent out of a sheet', after: c => `It is just a sheet and two chairs. Inside, the light is yellow. ${c.n} stares up at it as if it were a cathedral.`, stress: -9 },
-      { id: 'out', label: 'Go out and get wet', after: () => 'You come back soaked and laughing, and it isn\'t even lunchtime, but it feels like a day.', stress: -8, energy: -3 },
+      { id: 'out', label: 'Go out and get wet', after: () => 'You come back soaked and laughing, and it isn\'t even bedtime, but it feels like a week.', stress: -8, energy: -3 },
       { id: 'dance', label: 'Put a record on', after: () => 'Slow at first. By the third song the neighbours have joined in, from the sound of the ceiling.', stress: -8 },
     ] },
   { id: 'through', from: 108, until: 162, art: 'sunrise', title: 'Something is wrong',
-    text: () => 'It is light. It is ten to seven. Nobody has woken you. You are out of bed before you have finished the thought.',
+    text: () => 'It is light. It is properly morning. Nobody has woken you. You are out of bed before you have finished the thought.',
     choices: [
       { id: 'run', label: 'Run', after: c => `${c.n} is lying in the cot, wide awake, talking to a foot. "Oh, there you are," says the face.`, energy: 10, stress: -6 },
       { id: 'tiptoe', label: 'Go on tiptoe', after: c => `Asleep. Properly asleep. You stand there not knowing what to do with your arms.`, energy: 10, stress: -6 },
@@ -444,12 +475,32 @@ export const contextFor = (baby: Baby, parents: Parent[], activeId: string): Ctx
   other: parents.find(p => p.id !== activeId)?.name ?? null, sib: baby.sibling?.name ?? '', chose: id => lifeOf(baby).moments[id],
 });
 
+/** When each moment can happen: hours of the day (from, to), and whether the baby has to be asleep or awake. */
+interface When { h?: [number, number]; asleep?: boolean; wet?: true }
+const DAY: [number, number] = [8, 20], OUT: [number, number] = [8, 18], ANY: [number, number] = [0, 24];
+export const WHEN: Record<string, When> = {
+  fingers: { h: ANY, asleep: false }, nowwhat: { h: ANY, asleep: true }, tellfirst: { h: ANY }, checking: { h: ANY, asleep: true },
+  visitors: { h: DAY }, toy: { h: DAY }, song: { h: ANY }, tears: { h: ANY }, score: { h: [21, 6] }, alone: { h: [21, 6] }, mirror: { h: ANY },
+  clinic: { h: OUT }, evening: { h: [18, 23], asleep: true }, hour: { h: DAY }, laughing: { asleep: false }, work: { h: OUT }, before: { h: ANY },
+  mess: { h: [7, 20], asleep: false }, clingy: { asleep: false }, reach: { asleep: false }, lost: { h: OUT }, nursery: { h: OUT }, days: { h: [12, 22] },
+  hum: { asleep: false }, other_parent: { h: ANY }, candle: { h: DAY }, name: { h: DAY }, washing: { h: ANY }, shower: { asleep: true }, baghunt: { h: OUT },
+  elder: { h: DAY, asleep: false }, sunrise: { h: [5, 8], asleep: false }, wet: { h: [8, 18], wet: true }, through: { h: [6, 10], asleep: true }, voicemail: { h: ANY },
+  cold: { asleep: false }, keys: { asleep: false }, swing: { h: OUT, asleep: false }, phrase: { asleep: false }, fridge: { h: ANY }, joan: { h: DAY },
+  leaf: { asleep: false }, handed: { h: OUT }, gatecrash: { h: [7, 20], asleep: false },
+  sib_meet: { h: DAY }, sib_gift: { h: DAY }, sib_lap: { h: DAY, asleep: false }, sib_help: { h: DAY }, sib_rules: { h: [19, 23], asleep: false },
+  sib_laugh: { h: DAY, asleep: false }, sib_tower: { h: DAY, asleep: false }, sib_car: { h: OUT, asleep: true }, sib_hand: { h: DAY, asleep: false },
+};
+const fitsNow = (m: LifeMoment, now: number, asleep: boolean) => {
+  const w = WHEN[m.id] ?? {}, [from, to] = w.h ?? [7, 23], hour = new Date(now).getHours();
+  return (from < to ? hour >= from && hour < to : hour >= from || hour < to) && (w.asleep === undefined || w.asleep === asleep) && (!w.wet || weatherAt(now) === 'rain');
+};
+
 /** The next thing life has in store, or null. The one that would be missed soonest comes first. */
-export function nextMoment(baby: Baby, parents: Parent[], now: number): LifeMoment | null {
+export function nextMoment(baby: Baby, parents: Parent[], now: number, asleep: boolean): LifeMoment | null {
   const life = lifeOf(baby), age = baby.developmentalAgeDays;
-  if (life.lastMomentAt !== undefined && now - life.lastMomentAt < GAP_MS) return null;
+  const waiting = life.lastMomentAt !== undefined && now - life.lastMomentAt < GAP_MS;
   return MOMENTS.filter(m =>
-    age >= m.from && age < m.until && !life.moments[m.id] &&
+    age >= m.from && age < m.until && !life.moments[m.id] && (!waiting || m.first) && fitsNow(m, now, asleep) &&
     (!m.home || (m.home === 'two') === (parents.length > 1)) && (!m.sibling || baby.sibling) &&
     (!m.follows || (life.moments[m.follows.id] && (!m.follows.choice || m.follows.choice.includes(life.moments[m.follows.id])))),
   ).sort((a, b) => a.until - b.until)[0] ?? null;
@@ -461,7 +512,7 @@ export function liveMoment(baby: Baby, parents: Parent[], activeId: string, m: L
   return {
     after: c.after(contextFor(baby, parents, activeId)),
     // Choosing the paint paints the wall
-    baby: { ...baby, ...(m.id === 'paint' && { room: { ...roomOf(baby), wall: c.id as RoomStyle['wall'] } }), life: { ...life, moments: { ...life.moments, [m.id]: c.id }, lastMomentAt: now } },
+    baby: { ...baby, ...(m.id === 'paint' && { room: { ...roomOf(baby), wall: c.id as RoomStyle['wall'] } }), life: { ...life, moments: { ...life.moments, [m.id]: c.id }, ...(!m.first && { lastMomentAt: now }) } },
     parents: parents.map(p => p.id === activeId
       ? { ...p, stressLevel: clamp(p.stressLevel + (c.stress ?? 0)), energy: clamp(p.energy + (c.energy ?? 0)), confidence: clamp(p.confidence + (c.confidence ?? 0)) }
       : { ...p, stressLevel: clamp(p.stressLevel + (c.otherStress ?? 0)) }),

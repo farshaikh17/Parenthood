@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.1.0
+
+### Sleep makes sense
+- One set of sleep rules now drives the words, the picture and the baby, and a test checks that they agree after every kind of care.
+- A baby who falls asleep in your arms can be laid down. Wait until they're heavy and it usually works. Too soon, and they really do wake.
+- When a baby won't settle you're told why: hungry, windy, a dirty nappy, upset, or not tired yet and roughly for how long. Rubbing an eye now means ready to sleep.
+- An upset baby wants holding before the cot. A failed bedtime leaves them grizzling, so the answer is to pick them up, not to tap again.
+- At night a baby who has been seen to can be settled again.
+- The night alert says what you can hear: crying, grizzling, or awake and calm.
+- By day a worn-out baby gives in eventually. Wet nappies no longer wake anyone, and older babies rarely fill one in their sleep.
+
+### The rest of the day
+- Life moments fit the hour, the weather, and whether the baby is asleep.
+- Walks know when the baby is asleep, and a tired one may nod off on the way home. The park, the town and the sea shut at night.
+- Baths, breaks and tummy time need a gap between them. Meals are named for the time of day, and the kitchen shuts at night.
+- Coming back says how long you were really gone, and lists only what was done.
+
+### New
+- **The first day** shows new parents round, one small thing at a time, with four moments of its own.
+- **Remind me.** While the baby sleeps, add their likely waking time to your calendar. The file is made on your device.
+- See which chapter is next, and roughly when.
+- A place in Settings to say when something didn't make sense.
+
 ## 3.0.0
 
 ### New

@@ -22,7 +22,9 @@ import { SightArt } from '../scene/SightArt';
 import { lifeOf } from '../simulation/life';
 import { isLifeNote, isPictureNote, pictureNote } from '../simulation/notes';
 
+export type BookTab = 'pictures' | 'journal' | 'weeks';
 interface JournalScreenProps {
+  openAt?: BookTab;
   baby: Baby;
   milestones: Milestone[];
   journalEntries: JournalEntry[];
@@ -34,6 +36,7 @@ interface JournalScreenProps {
 }
 
 export const JournalScreen: React.FC<JournalScreenProps> = ({
+  openAt = 'pictures',
   baby,
   milestones,
   journalEntries,
@@ -43,7 +46,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
   onAddJournalEntry,
   onPictureNote,
 }) => {
-  const [activeTab, setActiveTab] = useState<'pictures' | 'journal' | 'weeks'>('pictures');
+  const [activeTab, setActiveTab] = useState<BookTab>(openAt);
   const weeks = buildWeekSummaries(dayLogs, recentEvents, milestones, baby);
   const [parentNote, setParentNote] = useState<string>('');
 

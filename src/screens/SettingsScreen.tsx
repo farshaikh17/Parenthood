@@ -18,6 +18,7 @@ interface SettingsScreenProps {
   roomChoices?: React.ReactNode;
   onResetSimulation: (keepBook: boolean) => void;
   backupControls?: React.ReactNode;
+  tellUs?: React.ReactNode;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -27,6 +28,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   roomChoices,
   onResetSimulation,
   backupControls,
+  tellUs,
 }) => {
   const [installTick, setInstallTick] = useState(0);
   useEffect(() => onInstallAvailabilityChange(() => setInstallTick(t => t + 1)), []);
@@ -46,7 +48,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <Toggle id="away-care-toggle" label="Someone covers while the app is closed" checked={settings.awayAutopilotEnabled} onChange={awayAutopilotEnabled => onUpdateSettings({ awayAutopilotEnabled })}
         note="Your baby's day carries on when you're away. With this on, a simulated carer handles the basics, slowly, and leaves the last stretch to you. It's all in the Timeline. With it off, nobody does." />
       <Toggle id="night-alerts-toggle" label="Night alerts" checked={settings.nighttimeAlertsEnabled} onChange={nighttimeAlertsEnabled => onUpdateSettings({ nighttimeAlertsEnabled })}
-        note={`A dark screen and crying when the baby wakes between ${settings.nighttimeQuietStartHour}:00 and ${settings.nighttimeQuietEndHour}:00. Only while Parenthood is open; nothing is sent after you close it.`} />
+        note={`A dark screen, and whatever the baby is doing, when they wake between ${settings.nighttimeQuietStartHour}:00 and ${settings.nighttimeQuietEndHour}:00. Only while Parenthood is open; nothing is sent after you close it. While the baby sleeps, the room can put a reminder in your calendar instead.`} />
 
       <Section title="How time works" note={TIME_MODEL_EXPLAINER}>
         <p className="text-base text-stone-300">At this pace, the first year takes about {estimateRealDays(settings.compressionSchedule)} real days.</p>
@@ -62,6 +64,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {backupControls}
+      {tellUs}
 
       <Toggle id="testing-tools-toggle" label="Testing tools" note="Speed and pause controls for trying things out. Faster days make the book and reports less realistic." checked={settings.developerMode} onChange={developerMode => onUpdateSettings({ developerMode })} />
       {settings.developerMode && (

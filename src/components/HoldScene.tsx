@@ -14,6 +14,7 @@ import { appearanceOf } from '../scene/appearance';
 import { readCues } from '../scene/cues';
 import { isAsleep, Nursery } from '../scene/Nursery';
 import { stillness, sway } from '../scene/rocking';
+import { HEAVY_AFTER_MINUTES } from '../simulation/sleep';
 import { soundFx } from '../utils/audio';
 import { FullScene } from './FullScene';
 import { primaryButton } from './ui';
@@ -25,7 +26,7 @@ interface Props {
   carer: number;
   /** What came of it, once the cuddle has counted. */
   result: string | null;
-  /** The baby has been held and rocked for long enough to matter. Called once. */
+  /** The baby has been held and rocked for long enough to matter. Called again now and then while they still need it. */
   onSettled: () => void;
   onPutDown: () => void;
   onCot: () => void;
@@ -46,6 +47,9 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
   const song = useSyncExternalStore(soundFx.subscribe, soundFx.playing);
   const asleep = isAsleep(babyState.mood) || babyState.isSleeping;
   const upset = !asleep && ['fussy', 'active_crying', 'inconsolable'].includes(babyState.mood);
+  const heavy = asleep && babyState.sleepMinutesElapsed >= HEAVY_AFTER_MINUTES;
+  const cues = readCues(babyState, simTime);
+  const moved = useRef(0);
   const settle = useRef(onSettled);
   settle.current = onSettled;
 
@@ -57,10 +61,13 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
       navigator.vibrate?.(8);
     }
     rocking.current = next;
+    moved.current = performance.now();
     setTooFast(next.tooFast);
     area.current?.style.setProperty('--sway', next.lean.toFixed(3));
   };
 
+  // Nobody rocks a baby who has gone
+  useEffect(() => { if (asleep) setByItself(false); }, [asleep]);
   useEffect(() => {
     if (!byItself) return;
     const from = performance.now();
@@ -74,6 +81,14 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
     settle.current();
   }, [calm, settled]);
 
+  // Keep rocking and it keeps working, for as long as they're upset or tired
+  const stillNeeded = settled && !asleep && (upset || cues.rubbingEyes);
+  useEffect(() => {
+    if (!stillNeeded) return;
+    const id = window.setInterval(() => { if (performance.now() - moved.current < 3000) settle.current(); }, 9000);
+    return () => window.clearInterval(id);
+  }, [stillNeeded]);
+
   // A crying baby is louder up close, and quietens as you rock
   const crying = !asleep && calm < 0.75 && (babyState.mood === 'active_crying' || babyState.mood === 'inconsolable');
   useEffect(() => {
@@ -84,14 +99,16 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
     return () => { window.clearInterval(id); soundFx.hush(); };
   }, [crying]);
 
-  const text = tooFast ? 'Slower. Small and smooth, like breathing.'
+  const text = heavy ? `Limp arms, heavy head. ${baby.name} is properly asleep. Now would be the time.`
+    : asleep ? `${baby.name} is asleep, but only just. Give it a minute before you move.`
+    : tooFast ? 'Slower. Small and smooth, like breathing.'
     : settled ? result ?? `You have ${baby.name}. There's nowhere else to be.`
     : calm > 0.6 ? `${baby.name} is getting heavier in your arms.`
     : calm > 0 ? 'That\'s it. Side to side.'
     : upset ? `${baby.name} is upset. Drag slowly from side to side to rock.` : 'Drag slowly from side to side to rock.';
 
   return (
-    <FullScene label={`Holding ${baby.name}`} onEscape={onPutDown}>
+    <FullScene label={`Holding ${baby.name}`} onEscape={asleep ? onCot : onPutDown}>
       <div className="h-full flex flex-col">
         <div
           ref={area}
@@ -105,7 +122,7 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
           <Nursery
             season={seasonAt(simTime)} room={roomOf(baby)} weather={weatherAt(simTime)}
             className="absolute inset-0 w-full h-full pointer-events-none" look={appearanceOf(baby)} mood={settled ? babyState.mood : calmer(babyState.mood, calm)}
-            stage={getDevelopmentalStage(getDevelopmentalAgeDays(baby))} cues={readCues(babyState, simTime)} hour={21} moment="cuddle" carer={carer} handRocked centred
+            stage={getDevelopmentalStage(getDevelopmentalAgeDays(baby))} cues={cues} hour={21} moment="cuddle" carer={carer} handRocked centred
           />
         </div>
         <div className="shrink-0 w-full max-w-xl mx-auto px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -113,11 +130,11 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
             <div className="h-full bg-lamp rounded-full transition-[width] duration-500" style={{ width: `${calm * 100}%` }} />
           </div>
           <p role="status" className={`mt-3 min-h-14 font-story text-xl leading-snug [overflow-wrap:anywhere] ${tooFast ? 'text-rose-200' : ''}`}>{text}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2.5">
-            <button type="button" aria-pressed={byItself} onClick={() => setByItself(v => !v)} className={`min-h-12 rounded-full font-semibold ${byItself ? 'bg-lamp text-ink' : 'bg-stone-800 hover:bg-stone-700'}`}>{byItself ? 'Stop rocking' : 'Rock for me'}</button>
+          <div className={`mt-2 grid gap-2.5 ${asleep ? 'grid-cols-[2fr_3fr]' : 'grid-cols-2'}`}>
+            {!asleep && <button type="button" aria-pressed={byItself} onClick={() => setByItself(v => !v)} className={`min-h-12 rounded-full font-semibold ${byItself ? 'bg-lamp text-ink' : 'bg-stone-800 hover:bg-stone-700'}`}>{byItself ? 'Stop rocking' : 'Rock for me'}</button>}
             <button type="button" aria-pressed={song !== null} onClick={() => (song ? soundFx.stopLullaby() : soundFx.startLullaby())} className={`min-h-12 rounded-full font-semibold flex items-center justify-center gap-2 ${song ? 'bg-lamp text-ink' : 'bg-stone-800 hover:bg-stone-700'}`}><Music className="w-5 h-5" />Lullaby</button>
-            <button type="button" onClick={onCot} className="min-h-12 rounded-full bg-stone-800 hover:bg-stone-700 font-semibold">Lay in the cot</button>
-            <button type="button" data-autofocus onClick={onPutDown} className={primaryButton}>Put down</button>
+            <button type="button" onClick={onCot} className={asleep ? primaryButton : 'min-h-12 rounded-full bg-stone-800 hover:bg-stone-700 font-semibold'}>Lay in the cot</button>
+            {!asleep && <button type="button" data-autofocus onClick={onPutDown} className={primaryButton}>Put down</button>}
           </div>
         </div>
       </div>

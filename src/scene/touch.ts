@@ -4,6 +4,7 @@
  */
 
 import { BabyMood, BabyState, DevelopmentalStage } from '../types';
+import { TIRED } from '../simulation/sleep';
 import { Cues } from './cues';
 
 /**
@@ -43,7 +44,7 @@ export function answerTouch(zone: TouchZone, name: string, s: BabyState, stage: 
       return a('Light and dry.', 'soft');
     case 'hand':
       if (s.isSleeping) return a('Fast asleep, and the fingers still close round yours.', 'grip');
-      if (s.sleepiness > 62) return a(`${name} takes your finger, then loses hold of it. Heavy hands.`, 'grip');
+      if (s.sleepiness >= TIRED || s.mood === 'drowsy') return a(`${name} takes your finger, then loses hold of it. Heavy hands.`, 'grip');
       if (crying) return a(`${name} grips your finger hard and doesn't let go.`, 'grip');
       if (stage === 'mover') return a(`${name} takes your finger and pulls. Up. Now.`, 'grip', 'coo');
       return stage === 'infant_4_6mo' || stage === 'sitter' ? a(`${name} takes your finger and pulls it in for a taste.`, 'grip', 'coo') : a(`A whole hand closes round one finger, and holds on.`, 'grip', 'coo');

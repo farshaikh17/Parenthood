@@ -72,15 +72,16 @@ describe('life moments', () => {
   it('one at a time, never twice, and only those that fit', () => {
     let baby: Baby = createMockBaby({ developmentalAgeDays: 0 }), now = START;
     const solo = parents.slice(0, 1), met = new Set<string>();
-    for (let h = 0; h < 80 * 24; h += 6) {
-      now += 6 * HOUR;
-      baby = { ...baby, developmentalAgeDays: advanceDevelopmentalAge(baby.developmentalAgeDays, 6 * HOUR, DEFAULT_COMPRESSION_SCHEDULE) };
-      const m = nextMoment(baby, solo, now);
+    for (let h = 0; h < 80 * 24; h++) {
+      now += HOUR;
+      baby = { ...baby, developmentalAgeDays: advanceDevelopmentalAge(baby.developmentalAgeDays, HOUR, DEFAULT_COMPRESSION_SCHEDULE) };
+      const m = nextMoment(baby, solo, now, h % 2 === 0);
       if (!m) continue;
       expect(m.home).not.toBe('two');
       expect(lifeOf(baby).moments[m.id]).toBeUndefined();
       baby = liveMoment(baby, solo, solo[0].id, m, m.choices[0].id, now).baby;
-      expect(nextMoment(baby, solo, now + HOUR)).toBeNull();
+      const soon = nextMoment(baby, solo, now + HOUR, false);
+      if (!m.first) expect(soon?.first ?? !soon).toBe(true);
       met.add(m.id);
     }
     // Nothing they could meet is crowded out, and there is plenty of it
@@ -89,7 +90,7 @@ describe('life moments', () => {
     expect(met.size).toBeGreaterThanOrEqual(40);
   });
   it('later ones depend on what was chosen', () => {
-    const at = (work: string) => nextMoment(createMockBaby({ developmentalAgeDays: 300, life: { moments: { work, reach: 'all', phrase: 'ring', toy: 'rabbit', lost: 'run', song: 'advert', hum: 'join' }, foods: {}, seen: [], outings: 0, games: {} } }), parents, START)?.id;
+    const at = (work: string) => nextMoment(createMockBaby({ developmentalAgeDays: 300, life: { moments: { work, reach: 'all', phrase: 'ring', toy: 'rabbit', lost: 'run', song: 'advert', hum: 'join' }, foods: {}, seen: [], outings: 0, games: {} } }), parents, new Date(2026, 3, 8, 13).getTime(), false)?.id;
     expect(at('back')).toBe('nursery');
     expect(at('home')).toBe('days');
   });

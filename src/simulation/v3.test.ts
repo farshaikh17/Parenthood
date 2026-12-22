@@ -58,10 +58,10 @@ describe('an older child', () => {
   const parents = createMockParents();
   const life = (b: Baby) => {
     let baby = b, now = START; const met: string[] = [];
-    for (let h = 0; h < 75 * 24; h += 12) {
-      now += 12 * HOUR;
-      baby = { ...baby, developmentalAgeDays: advanceDevelopmentalAge(baby.developmentalAgeDays, 12 * HOUR, DEFAULT_COMPRESSION_SCHEDULE) };
-      const m = nextMoment(baby, parents, now);
+    for (let h = 0; h < 75 * 24; h++) {
+      now += HOUR;
+      baby = { ...baby, developmentalAgeDays: advanceDevelopmentalAge(baby.developmentalAgeDays, HOUR, DEFAULT_COMPRESSION_SCHEDULE) };
+      const m = nextMoment(baby, parents, now, h % 2 === 0);
       if (m) { met.push(m.id); baby = liveMoment(baby, parents, parents[0].id, m, m.choices[0].id, now).baby; }
     }
     return { met, baby };
@@ -80,7 +80,7 @@ describe('an older child', () => {
     expect(text).toMatch(/Ada asked when you were going home/); expect(text).toMatch(/if you were ever scared/); expect(text).toMatch(/walls were yellow and your favourite toy was a wooden spoon/);
     expect(buildLetter(createMockBaby(), parents, [], INITIAL_MILESTONES, []).join(' ')).not.toMatch(/never the only one|undefined/);
   });
-  it('always has something to say', () => { for (const age of [0, 100, 300]) for (let i = 0; i < 9; i++) expect(siblingSays('Ada', 'Mia', age, i)).toMatch(/Ada|Mia/); expect(siblingSays('Ada', 'Mia', 0, 4)).toBe(siblingSays('Ada', 'Mia', 0, 0)); });
+  it('always has something to say', () => { for (const age of [0, 100, 300]) for (let i = 0; i < 9; i++) expect(siblingSays('Ada', 'Mia', age, i, i % 2 === 0)).toMatch(/Ada|Mia/); expect(siblingSays('Ada', 'Mia', 0, 4, true)).toBe(siblingSays('Ada', 'Mia', 0, 0, true)); });
   it('and the room survive the engine and a backup, and bad ones are refused', () => {
     const room: RoomStyle = { wall: 'sky', rug: 'leaf', hang: 'stars' }, baby = createMockBaby({ birthTimestamp: START - 1000, sibling, room });
     const settings = createMockSettings({ simulatedTimeMs: START, lastRealTimestampMs: START, compressionSchedule: DEFAULT_COMPRESSION_SCHEDULE });

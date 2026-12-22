@@ -9,6 +9,8 @@ import { FOODS, verdict, type Verdict } from '../content/foods';
 import { lifeOf } from '../simulation/life';
 import { placesFor } from './OutingScene';
 import { GAMES } from './PlayScene';
+import { openAt } from '../content/outings';
+import { mealAt } from '../simulation/pacing';
 import { Baby, BabyState, UnitSystem } from '../types';
 import { feedSliderConfig, feedSliderValue, formatVolume } from '../utils/units';
 import { getDevelopmentalAgeDays } from '../simulation/clock';
@@ -33,13 +35,14 @@ interface CareSheetProps {
   baby: Baby;
   babyState: BabyState;
   unitSystem: UnitSystem;
+  hour: number;
   onClose: () => void;
   onStart: (actionType: string, params?: any) => void;
 }
 
 const choice = (on: boolean) => `min-h-12 px-3 py-2.5 rounded-lg text-base font-semibold ${on ? 'bg-lamp text-ink' : 'bg-stone-800 text-stone-200 hover:bg-stone-700'}`;
 
-export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyState, unitSystem, onClose, onStart }) => {
+export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyState, unitSystem, hour, onClose, onStart }) => {
   const dialog = useRef<HTMLDialogElement>(null), title = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const slider = feedSliderConfig(unitSystem);
@@ -67,7 +70,7 @@ export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyStat
   const amount = feedSliderValue(bottleMl ?? usual, unitSystem), amountMl = slider.toMl(amount), amountText = formatVolume(amountMl, unitSystem);
   const ageDays = getDevelopmentalAgeDays(baby);
   const picked = FOODS.find(f => f.id === food) ?? FOODS[0];
-  const heading = actionType === 'feed' ? `Feed ${baby.name}` : actionType === 'feed_solids' ? (Object.keys(lifeOf(baby).foods).length ? "What's for lunch?" : 'A first taste') : actionType === 'play' ? `Play with ${baby.name}` : actionType === 'outing' ? 'Where to?' : 'Ten minutes for you';
+  const heading = actionType === 'feed' ? `Feed ${baby.name}` : actionType === 'feed_solids' ? (Object.keys(lifeOf(baby).foods).length ? `What's for ${mealAt(hour)}?` : 'A first taste') : actionType === 'play' ? `Play with ${baby.name}` : actionType === 'outing' ? 'Where to?' : 'Ten minutes for you';
   const go = 'w-full min-h-13 px-5 py-3 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-lg font-bold';
 
   return (
@@ -136,11 +139,12 @@ export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyStat
           <ul className="space-y-2.5">
             {(actionType === 'play' ? GAMES.filter(g => ageDays >= g.from) : placesFor(ageDays)).map(o => {
               const seen = 'sights' in o ? o.sights.filter(s => lifeOf(baby).seen.includes(s.id)).length : 0;
+              const shut = 'sights' in o && !openAt(o, hour);
               return (
                 <li key={o.id}>
-                  <button type="button" onClick={() => onStart(actionType, { choice: o.id })} className="w-full min-h-16 px-5 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 text-left">
+                  <button type="button" disabled={shut} onClick={() => onStart(actionType, { choice: o.id })} className="w-full min-h-16 px-5 py-3 rounded-2xl bg-stone-800 enabled:hover:bg-stone-700 text-left">
                     <span className="block font-story text-xl font-bold leading-tight">{o.label}</span>
-                    <span className="block mt-0.5 text-base text-stone-300">{o.note}{'sights' in o && seen > 0 ? ` ${seen} of ${o.sights.length} things seen.` : ''}</span>
+                    <span className="block mt-0.5 text-base text-stone-300">{shut ? 'Dark, and nobody there. One for the daytime.' : o.note}{'sights' in o && seen > 0 ? ` ${seen} of ${o.sights.length} things seen.` : ''}</span>
                   </button>
                 </li>
               );
