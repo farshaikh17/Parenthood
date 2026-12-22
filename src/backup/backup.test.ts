@@ -32,6 +32,14 @@ describe('Parenthood save file', () => {
     expect(decodeBackup(encodeBackup(save))).toEqual(save);
   });
 
+  it('keeps the look chosen for the baby, and refuses one it cannot draw', () => {
+    const save = fixture();
+    save.baby!.appearance = { skin: 'cocoa', hair: 'curls', hairColour: 'black', outfit: 'sky' };
+    expect(decodeBackup(encodeBackup(save))).toEqual(save);
+    const bad = JSON.parse(encodeBackup(save));
+    expect(() => decodeBackup(JSON.stringify(bad).replace('"cocoa"', '"plaid"'))).toThrow();
+  });
+
   it('round trips a large journal without losing long notes or Unicode', () => {
     const save = fixture();
     const note = 'A long private note 💙 '.repeat(2500);

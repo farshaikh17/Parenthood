@@ -172,3 +172,25 @@ describe('journal totals only count care that happened', () => {
     expect(run('feed', { hunger: 70 }).log.feeds).toBe(1);
   });
 });
+
+describe('a wet nappy keeps getting wetter', () => {
+  const soiledAfter = (minutes: number, stepMinutes: number, seed: number) => {
+    let x = seed;
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => { x = (x * 16807) % 2147483647; return x / 2147483647; });
+    const settings = createMockSettings();
+    let baby = createMockBaby(), parents = createMockParents(), time = settings.simulatedTimeMs;
+    let state = createMockState({ diaperType: 'wet', diaperSoiled: 22, lastDiaperTimestamp: time - 130 * 60_000 });
+    for (let t = 0; t < minutes; t += stepMinutes) {
+      const r = SimulationEngine.tick(baby, state, parents, 'parent_1', { ...settings, simulatedTimeMs: time }, stepMinutes * 60_000, [], INITIAL_MILESTONES);
+      baby = r.nextBaby; state = r.nextState; parents = r.nextParents; time += stepMinutes * 60_000;
+    }
+    random.mockRestore();
+    return state.diaperSoiled;
+  };
+  it('at the same pace whether the app ticks quickly or catches up in big steps', () => {
+    const mean = (step: number) => Array.from({ length: 40 }, (_, i) => soiledAfter(180, step, 1000 + i * 7919)).reduce((a, b) => a + b, 0) / 40;
+    expect(mean(0.5)).toBeGreaterThan(65);
+    expect(mean(5)).toBeGreaterThan(65);
+    expect(Math.abs(mean(0.5) - mean(5))).toBeLessThan(15);
+  });
+});

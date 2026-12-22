@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { quietButton } from '../components/ui';
 import React, { useId, useRef, useState } from 'react';
 import type { AppSavedData } from '../simulation/storage';
 import { readBackup } from './backup';
@@ -19,7 +20,7 @@ export function BackupControls({ onRestore, onExport }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
-  const buttonClass = 'px-3 py-2 text-xs font-semibold rounded-xl border border-stone-600 bg-stone-800 hover:bg-stone-700 text-stone-100';
+  const buttonClass = quietButton;
 
   const chooseFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -51,9 +52,9 @@ export function BackupControls({ onRestore, onExport }: Props) {
   };
 
   return (
-    <section aria-labelledby={id} className="p-4 rounded-2xl border border-stone-700 bg-stone-800/30 space-y-2">
-      <h2 id={id} className="text-sm font-semibold text-stone-100">Simulation backup</h2>
-      <p className="text-xs text-stone-300">
+    <section aria-labelledby={id} className="py-5 space-y-3">
+      <h2 id={id} className="text-lg font-bold">Backup</h2>
+      <p className="text-base leading-relaxed text-stone-300">
         {onExport
           ? 'Save a file to move your simulation to another browser or device. Keep it private: it includes your names and journal notes. Nothing is uploaded.'
           : 'Restore a simulation from a Parenthood backup file. Nothing is uploaded.'}
@@ -75,7 +76,7 @@ export function BackupControls({ onRestore, onExport }: Props) {
         <input ref={input} type="file" accept=".json,application/json" hidden onChange={chooseFile} aria-label="Parenthood backup file" />
       </div>
       {pending && (
-        <div className="p-3 space-y-2 rounded-xl border border-amber-700 text-xs text-amber-100">
+        <div className="p-4 space-y-3 rounded-xl bg-lamp text-base text-ink">
           <p>Restore the simulation for <strong>{pending.baby?.name}</strong>? This replaces any simulation saved in this browser. It cannot be undone.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={buttonClass} onClick={restore}>Restore and replace</button>
@@ -83,8 +84,8 @@ export function BackupControls({ onRestore, onExport }: Props) {
           </div>
         </div>
       )}
-      {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
-      {status && <p role="status" className="text-xs text-teal-200">{status}</p>}
+      {error && <p role="alert" className="text-base text-rose-300">{error}</p>}
+      {status && <p role="status" className="text-base text-teal-200">{status}</p>}
     </section>
   );
 }

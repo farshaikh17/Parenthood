@@ -3,83 +3,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
-import { Sparkles, Shield, HeartHandshake, ArrowRight, Clock, Award } from 'lucide-react';
+import React, { useState } from 'react';
+import { Nursery } from '../scene/Nursery';
+import { randomAppearance } from '../scene/appearance';
 
-interface WelcomeScreenProps {
-  onStart: () => void;
-}
+const CALM = { rooting: false, lipSmacking: false, kneesUp: false, heavyNappy: false, rubbingEyes: false, snuffly: false };
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onStart }) => {
+export const WelcomeScreen: React.FC<{ onStart: () => void }> = ({ onStart }) => {
+  const [look] = useState(randomAppearance);
+  const [hour] = useState(() => new Date().getHours() + new Date().getMinutes() / 60);
+  const [awake, setAwake] = useState(false);
+
   return (
-    <div className="flex-1 flex flex-col justify-between p-6 md:p-8 lg:px-12 bg-gradient-to-b from-stone-900 via-stone-900 to-stone-950 text-stone-100 animate-in fade-in duration-300">
-      {/* Top Brand Tag */}
-      <div className="pt-4 text-center space-y-2">
-        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-teal-950/70 border border-teal-800/60 text-teal-300 text-xs font-medium">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>An educational simulation</span>
-        </div>
-        <h1 className="text-3xl font-bold tracking-tight text-stone-100 pt-2">
-          Parenthood
-        </h1>
-        <p className="text-sm font-medium text-amber-200/90 tracking-wide">
-          Explore the daily demands of caring for a newborn.
+    <div className="flex flex-col flex-1 text-stone-100">
+      <div className="relative h-[max(17rem,48dvh)] overflow-hidden">
+        <Nursery className="absolute inset-0 w-full h-full" look={look} mood={awake ? 'quiet_alert' : 'sleeping_deep'} stage="newborn" cues={CALM} hour={hour} />
+        <button type="button" onClick={() => setAwake(v => !v)} aria-label={awake ? 'A baby, awake. Let them sleep.' : 'A sleeping baby. Wake them.'} className="absolute left-1/2 -translate-x-1/2 bottom-[4%] h-[56%] aspect-[3/4] rounded-[3rem] cursor-pointer" />
+      </div>
+      <div className="w-full max-w-xl mx-auto px-6 pt-6 pb-4 space-y-4">
+        <h1 className="text-4xl sm:text-5xl font-bold leading-[1.05]">Parenthood</h1>
+        <p className="font-story text-xl leading-snug">A baby is about to need you, and they can't tell you why.</p>
+        <p className="text-base leading-relaxed text-stone-300">
+          Watch, guess, try something, get it wrong, get to know them. Six months of a simulated baby's life in about six weeks of yours, a few minutes at a time.
         </p>
-      </div>
-
-      {/* Center Emotional & Philosophical Pillars */}
-      <div className="space-y-3 py-6 md:w-full md:max-w-2xl md:mx-auto">
-        <div className="p-3.5 rounded-2xl bg-stone-800/40 border border-stone-700/50 flex items-start space-x-3">
-          <div className="p-2 rounded-xl bg-teal-950 text-teal-400 border border-teal-800/60 shrink-0">
-            <HeartHandshake className="w-4 h-4" />
-          </div>
-          <div className="text-xs space-y-0.5">
-            <h2 className="font-semibold text-stone-200 text-xs">A baby that keeps going</h2>
-            <p className="text-stone-400 leading-relaxed">
-              Care unfolds in simulated real time. When you return, the app catches up on the time you were away. Your journey stays saved in this browser.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-stone-800/40 border border-stone-700/50 flex items-start space-x-3">
-          <div className="p-2 rounded-xl bg-amber-950 text-amber-400 border border-amber-800/60 shrink-0">
-            <Clock className="w-4 h-4" />
-          </div>
-          <div className="text-xs space-y-0.5">
-            <h2 className="font-semibold text-stone-200 text-xs">It costs you something too</h2>
-            <p className="text-stone-400 leading-relaxed">
-              Broken sleep, stress, confidence, and — in a two-parent household — how the load is shared all count.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-stone-800/40 border border-stone-700/50 flex items-start space-x-3">
-          <div className="p-2 rounded-xl bg-indigo-950 text-indigo-400 border border-indigo-800/60 shrink-0">
-            <Shield className="w-4 h-4" />
-          </div>
-          <div className="text-xs space-y-0.5">
-            <h2 className="font-semibold text-stone-200 text-xs">You'll have to work it out</h2>
-            <p className="text-stone-400 leading-relaxed">
-              The baby won't tell you what's wrong. Reading the signs, getting it wrong sometimes, and learning is the point.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom CTA */}
-      <div className="space-y-3 pb-2 md:w-full md:max-w-md md:mx-auto">
-        <button
-          onClick={onStart}
-          className="w-full py-3.5 px-6 rounded-2xl bg-teal-700 hover:bg-teal-800 active:bg-teal-700 text-white font-semibold text-sm transition-all shadow-lg shadow-teal-950/50 flex items-center justify-center space-x-2"
-        >
-          <span>Begin</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
-        <p className="text-center text-[10px] text-stone-400">
-          Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
-          <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-300 focus-visible:outline focus-visible:outline-teal-300">
-            Privacy &amp; support
-          </a>
+        <button type="button" onClick={onStart} className="w-full min-h-14 px-6 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-xl font-bold">Meet your baby</button>
+        <p className="text-sm leading-relaxed text-stone-300">
+          Free, private and saved only on this device. Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
+          <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-100">Privacy &amp; support</a>
         </p>
       </div>
     </div>

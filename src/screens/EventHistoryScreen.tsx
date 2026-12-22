@@ -6,20 +6,7 @@
 import { isAcknowledgementOnly } from '../simulation/eventOutcomes';
 import React, { useState } from 'react';
 import { CareActionRecord, SimulationEvent } from '../types';
-import { 
-  History, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Droplet, 
-  Wind, 
-  Sparkles, 
-  Heart, 
-  Moon, 
-  Coffee, 
-  ShieldAlert, 
-  Award,
-  Clock
-} from 'lucide-react';
+import { page, quietButton } from '../components/ui';
 
 interface EventHistoryScreenProps {
   events: SimulationEvent[];
@@ -28,9 +15,9 @@ interface EventHistoryScreenProps {
 }
 
 const ACTION_LABELS: Record<string, string> = {
-  feed: 'milk feed', feed_solids: 'solid food', burp: 'burp', change_diaper: 'nappy change', cuddle: 'cuddle',
-  rock: 'rocking', put_to_sleep: 'put down to sleep', tummy_time: 'tummy time', bathe: 'bath',
-  observe: 'looked at baby', parent_break: 'break',
+  feed: 'Milk', feed_solids: 'Solid food', burp: 'Burp', change_diaper: 'Nappy', cuddle: 'Cuddle',
+  rock: 'Rocking', put_to_sleep: 'Down in the cot', tummy_time: 'Tummy time', bathe: 'Bath',
+  observe: 'A closer look', parent_break: 'Break',
 };
 const actionLabel = (type: string) => ACTION_LABELS[type] ?? type.replace(/_/g, ' ');
 
@@ -40,19 +27,6 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
   onResolveEvent
 }) => {
   const [openWhy, setOpenWhy] = useState<Record<string, boolean>>({});
-
-  const getActionIcon = (actionType: string) => {
-    switch (actionType) {
-      case 'feed': return <Droplet className="w-3.5 h-3.5 text-amber-400" />;
-      case 'burp': return <Wind className="w-3.5 h-3.5 text-cyan-400" />;
-      case 'change_diaper': return <Sparkles className="w-3.5 h-3.5 text-emerald-400" />;
-      case 'cuddle':
-      case 'rock': return <Heart className="w-3.5 h-3.5 text-rose-400" />;
-      case 'put_to_sleep': return <Moon className="w-3.5 h-3.5 text-indigo-400" />;
-      case 'parent_break': return <Coffee className="w-3.5 h-3.5 text-amber-400" />;
-      default: return <Clock className="w-3.5 h-3.5 text-teal-400" />;
-    }
-  };
 
   // Combine and sort chronological log
   const combinedTimeline = [
@@ -73,7 +47,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
       timestamp: a.timestamp,
       itemType: 'action' as const,
       eventType: undefined,
-      title: a.source === 'autopilot' ? `While away: ${actionLabel(a.actionType)}` : `You: ${actionLabel(a.actionType)}`,
+      title: a.source === 'autopilot' ? `${actionLabel(a.actionType)} (while you were away)` : actionLabel(a.actionType),
       description: a.details,
       educationalNote: undefined,
       severity: 'info' as const,
@@ -82,137 +56,42 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
     }))
   ].sort((a, b) => b.timestamp - a.timestamp);
 
+  // Grouped by calendar day, newest first
+  const days: { label: string; items: typeof combinedTimeline }[] = [];
+  for (const item of combinedTimeline) {
+    const label = new Date(item.timestamp).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    if (days.at(-1)?.label !== label) days.push({ label, items: [] });
+    days.at(-1)!.items.push(item);
+  }
+
   return (
-    <div className="w-full max-w-4xl mx-auto min-h-0 flex-1 p-4 md:p-6 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-200">
-      
-      {/* Top Banner */}
-      <div className="p-4 rounded-3xl bg-gradient-to-r from-stone-800/80 to-stone-900/90 border border-stone-700/60 shadow-lg flex items-center justify-between">
-        <div>
-          <span className="text-[10px] uppercase font-bold text-teal-400 font-mono">Timeline</span>
-          <h2 className="text-base font-bold text-stone-100 mt-0.5">What happened</h2>
-          <p className="text-xs text-stone-400">
-            Entries: {combinedTimeline.length}
-          </p>
-        </div>
-
-        <div className="p-2.5 rounded-2xl bg-stone-950/60 border border-stone-800 text-teal-400">
-          <History className="w-5 h-5" />
-        </div>
-      </div>
-
-      {/* Timeline List */}
-      <div className="space-y-3">
-        {combinedTimeline.length === 0 ? (
-          <div className="text-center py-12 text-stone-400 text-xs">
-            No events logged yet. The simulation will record baby cues and care actions continuously.
-          </div>
-        ) : (
-          combinedTimeline.map((item) => {
-            const timeStr = new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-            if (item.itemType === 'event') {
-              const isUrgent = item.severity === 'urgent' || item.severity === 'warning';
-              const isNightWake = item.eventType === 'night_waking' || item.eventType === 'sleep_regression';
-
-              return (
-                <div
-                  key={item.id}
-                  className={`p-3.5 rounded-2xl border transition-all space-y-2 ${
-                    !item.resolved
-                      ? isNightWake
-                        ? 'bg-indigo-950/40 border-indigo-700/70'
-                        : 'bg-rose-950/40 border-rose-800/70'
-                      : 'bg-stone-800/30 border-stone-700/40'
-                  }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className={`p-1.5 rounded-xl border ${
-                        !item.resolved 
-                          ? isNightWake 
-                            ? 'bg-indigo-950 text-indigo-300 border-indigo-700' 
-                            : 'bg-rose-950 text-rose-400 border-rose-800' 
-                          : 'bg-stone-800 text-stone-400 border-stone-700'
-                      }`}>
-                        {isNightWake ? (
-                          <Moon className="w-3.5 h-3.5 text-indigo-400" />
-                        ) : isUrgent ? (
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                        ) : (
-                          <Award className="w-3.5 h-3.5 text-teal-400" />
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center space-x-1.5">
-                          <h4 className="text-xs font-bold text-stone-200">{item.title}</h4>
-                          {isNightWake && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-900/70 text-indigo-300 border border-indigo-700/50 font-medium">
-                              Night Wake
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[10px] text-stone-400 font-mono">{timeStr}</span>
-                      </div>
-                    </div>
-
-                    {!item.resolved && (
-                      <button
-                        onClick={() => onResolveEvent(item.id)}
-                        className={`text-[11px] px-2.5 py-1 rounded-lg text-white font-medium flex items-center space-x-1 ${
-                          isNightWake ? 'bg-indigo-700 hover:bg-indigo-600' : 'bg-rose-700 hover:bg-rose-600'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>Acknowledge</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-stone-300 leading-relaxed">{item.description}</p>
-                  {item.acknowledgedOnly && <p className="text-[10px] text-stone-400">Acknowledged. No care outcome recorded.</p>}
-
-                  {/* "Why did this happen?" — local explanation from the simulation */}
-                  {item.educationalNote && (
-                    <div className="space-y-1.5">
-                      <button
-                        onClick={() => setOpenWhy(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
-                        className="text-[11px] text-teal-400 hover:text-teal-300 underline underline-offset-2"
-                      >
-                        {openWhy[item.id] ? 'Hide' : 'Why did this happen?'}
-                      </button>
-                      {openWhy[item.id] && (
-                        <div className="p-2.5 rounded-xl bg-stone-950/60 border border-stone-800/80 text-[10px] text-stone-400 leading-normal space-y-2">
-                          <p>{item.educationalNote}</p>
-                        </div>
-                      )}
-                    </div>
+    <div className={page}>
+      <h2 className="sr-only">What happened</h2>
+      {days.length === 0 && <p className="py-10 text-lg text-stone-300">Nothing has happened yet. Everything you do, and everything the baby does, will be listed here.</p>}
+      {days.map(day => (
+        <section key={day.label} className="pb-6">
+          <h3 className="py-2 text-lg font-bold">{day.label}</h3>
+          <ol className="space-y-4">
+            {day.items.map(item => (
+              <li key={item.id} className="grid grid-cols-[4.75rem_1fr] gap-3 text-base">
+                <time className="text-stone-300 whitespace-nowrap">{new Date(item.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+                <div className={`min-w-0 ${item.itemType === 'event' && !item.resolved ? 'border-l-4 border-lamp pl-3' : ''}`}>
+                  <p className={`font-bold ${item.itemType === 'event' ? 'font-story' : ''}`}>{item.title}</p>
+                  <p className="leading-snug text-stone-300">{item.description}</p>
+                  {item.itemType === 'event' && item.acknowledgedOnly && <p className="text-sm text-stone-300">Acknowledged. No care outcome recorded.</p>}
+                  {item.itemType === 'event' && item.educationalNote && (
+                    <>
+                      <button type="button" aria-expanded={!!openWhy[item.id]} onClick={() => setOpenWhy(prev => ({ ...prev, [item.id]: !prev[item.id] }))} className="min-h-11 text-teal-300 underline underline-offset-4">{openWhy[item.id] ? 'Hide' : 'Why did this happen?'}</button>
+                      {openWhy[item.id] && <p className="pb-2 leading-relaxed">{item.educationalNote}</p>}
+                    </>
                   )}
+                  {item.itemType === 'event' && !item.resolved && <div><button type="button" onClick={() => onResolveEvent(item.id)} className={`${quietButton} mt-1`}>Got it</button></div>}
                 </div>
-              );
-            }
-
-            // Action item
-            return (
-              <div
-                key={item.id}
-                className="p-3 rounded-2xl bg-stone-800/20 border border-stone-800/60 flex items-start space-x-3 text-xs"
-              >
-                <div className="p-2 rounded-xl bg-stone-900 border border-stone-800 shrink-0">
-                  {getActionIcon(item.actionType || '')}
-                </div>
-                <div className="space-y-0.5 flex-1">
-                  <div className="flex justify-between items-center">
-                    <span className="font-semibold text-stone-200 capitalize">{item.title}</span>
-                    <span className="text-[10px] text-stone-400 font-mono">{timeStr}</span>
-                  </div>
-                  <p className="text-[11px] text-stone-400 leading-relaxed">{item.description}</p>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   );
 };

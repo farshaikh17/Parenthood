@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0
+
+### New
+- **The baby is really there.** Home is now the nursery: a drawn, moving baby whose face and body show how they feel, in a room whose light follows your clock.
+- **You read the baby, not a gauge.** Home describes what you'd see ("pulling both knees up") instead of "Hunger 35%". The numbers are still under About, if you're stuck.
+- **Care plays out in the room.** Take something from the shelf and watch it happen. Most care is one tap. Tummy time and baths are now on the shelf too.
+- **Pictures.** Each of 16 firsts and milestones hangs a picture on the wall and goes in the book. Any of them can be saved or shared as an image, made on your device.
+- **Getting to know them.** Each baby has their own nature, and seven traits come to light as you look after them.
+- **When to look in next.** An estimate of when the baby will want someone, so there's no need to hover.
+- Choose skin, hair and clothes. Babies from older saves get a look of their own that stays the same.
+
+### Changed
+- Setup is two steps instead of four, starting with the baby. It no longer asks a question whose answer was never used.
+- A new baby arrives hungry, so there is something to work out straight away.
+- Breastfeeding is a short, usual or long feed, not a measured amount. Bottles start at a typical size for the baby's age.
+- New look throughout, larger text, and typefaces chosen for reading when tired. New app icon.
+- Units start out metric outside the US.
+
+### Fixed
+- A wet nappy now keeps getting wetter. Before, it hardly changed, and a carer covering for you would never change it.
+- On phones the tabs stay on screen instead of scrolling away with the page.
+- Care now applies to the baby's latest state, not the state from when you tapped.
+
 ## 1.0.0 — first public release
 
 ### Fixed

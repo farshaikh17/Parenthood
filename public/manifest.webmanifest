@@ -4,8 +4,8 @@
   "description": "Experience parenthood before you become a parent. An educational baby-care simulation.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0c0a09",
-  "theme_color": "#0c0a09",
+  "background_color": "#261f3f",
+  "theme_color": "#261f3f",
   "icons": [
     {
       "src": "icon-192.png",

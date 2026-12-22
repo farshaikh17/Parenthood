@@ -7,7 +7,11 @@ import React, { useMemo, useState } from 'react';
 import { Baby, BabyState, CareActionRecord, DayLog, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
 import { buildJourneyReport } from '../simulation/report';
 import { buildFactualStory } from '../simulation/story';
-import { Award, BookOpen, Heart, Moon, RotateCcw, Sparkles, TrendingUp, Milk, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { Section, page, primaryButton } from '../components/ui';
+import { KeepsakeArt } from '../scene/KeepsakeArt';
+import { appearanceOf } from '../scene/appearance';
+import { collected, keepsakes } from '../scene/keepsakes';
 
 interface Props {
   baby: Baby;
@@ -34,106 +38,51 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
   const factualStory = useMemo(() => buildFactualStory(report), [report]);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const stat = (icon: React.ReactNode, label: string, value: string) => (
-    <div className="p-3 rounded-2xl bg-stone-800/40 border border-stone-700/60">
-      <div className="flex items-center space-x-1.5 text-[10px] uppercase font-bold text-stone-400">{icon}<span>{label}</span></div>
-      <div className="mt-1 text-lg font-semibold text-stone-100">{value}</div>
-    </div>
-  );
+  const pictures = collected(keepsakes(baby, dayLogs, milestones));
 
   return (
-    <div className="w-full max-w-4xl mx-auto min-h-0 flex-1 p-4 md:p-6 space-y-4 text-stone-100 overflow-y-auto animate-in fade-in duration-300">
-      <button onClick={onKeepGoing} className="flex items-center space-x-1 text-xs text-stone-400 hover:text-stone-200">
-        <ArrowLeft className="w-3.5 h-3.5" /><span>Back to {baby.name}</span>
-      </button>
+    <div className={page}>
+      <button type="button" onClick={onKeepGoing} className="min-h-11 flex items-center gap-2 text-base text-stone-300 hover:text-stone-50"><ArrowLeft className="w-5 h-5" />Back to {baby.name}</button>
+      <h1 className="mt-3 text-4xl font-bold leading-tight">Six months together</h1>
+      <p className="mt-1 text-lg text-stone-300">You and {baby.name}, over {report.careDays} {report.careDays === 1 ? 'day' : 'days'} of care.</p>
+      <h2 className="sr-only">Your journey</h2>
 
-      <div className="p-5 rounded-3xl bg-gradient-to-br from-teal-950/70 to-stone-900 border border-teal-800/40 text-center space-y-1">
-        <Sparkles className="w-6 h-6 text-teal-300 mx-auto" />
-        <h1 className="text-xl font-bold">Six months together</h1>
-        <p className="text-xs text-stone-300">{baby.name} • {report.developmentalAgeLabel} • {report.careDays} {report.careDays === 1 ? 'day' : 'days'} with records</p>
-      </div>
+      {pictures.length > 0 && (
+        <ul className="mt-6 grid grid-cols-4 sm:grid-cols-6 gap-2.5" aria-label="Pictures from the book">
+          {pictures.map((k, i) => <li key={k.id} className={`bg-[#fffdf6] p-1.5 pb-4 ${i % 2 ? 'rotate-2' : '-rotate-2'}`}><KeepsakeArt id={k.id} look={appearanceOf(baby)} className="block w-full h-auto" /><span className="sr-only">{k.title}</span></li>)}
+        </ul>
+      )}
 
-      <div className="grid grid-cols-2 gap-2">
-        {stat(<Milk className="w-3 h-3" />, 'Feeds', String(report.totals.feeds))}
-        {stat(<Heart className="w-3 h-3" />, 'Nappy changes', String(report.totals.diaperChanges))}
-        {stat(<Moon className="w-3 h-3" />, 'Night wakings', String(report.totals.nightWakings))}
-        {stat(<Award className="w-3 h-3" />, 'Milestones', String(report.milestonesReached.length))}
-      </div>
-
-      {/* The story */}
-      <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
-            <BookOpen className="w-4 h-4 text-teal-400" />
-            <span>{baby.name}'s journey so far</span>
-          </div>
-        </div>
-        {factualStory.map((para, i) => (
-          <p key={i} className="text-xs text-stone-300 leading-relaxed">{para}</p>
+      <dl className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-5">
+        {([['Feeds', report.totals.feeds], ['Nappy changes', report.totals.diaperChanges], ['Night wakings', report.totals.nightWakings], ['Milestones', report.milestonesReached.length]] as const).map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse justify-end"><dt className="text-base text-stone-300">{label}</dt><dd className="font-story text-4xl font-bold text-lamp">{value}</dd></div>
         ))}
-      </div>
+      </dl>
 
-      {/* Strengths / challenges / patterns */}
-      {[
-        { title: 'What went well', items: report.strengths, color: 'text-teal-300' },
-        { title: 'What was hard', items: report.challenges, color: 'text-amber-300' },
-        { title: 'Patterns', items: report.patterns, color: 'text-sky-300' }
-      ].filter(s => s.items.length > 0).map(s => (
-        <div key={s.title} className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-1.5">
-          <div className={`text-xs font-bold ${s.color}`}>{s.title}</div>
-          {s.items.map((it, i) => <p key={i} className="text-[11px] text-stone-300 leading-relaxed">• {it}</p>)}
-        </div>
+      <Section title={`${baby.name}'s story so far`}>{factualStory.map((para, i) => <p key={i} className="text-lg leading-relaxed">{para}</p>)}</Section>
+      {[{ title: 'What went well', items: report.strengths }, { title: 'What was hard', items: report.challenges }, { title: 'Patterns', items: report.patterns }].filter(s => s.items.length > 0).map(s => (
+        <Section key={s.title} title={s.title}><ul className="space-y-2 text-base leading-relaxed">{s.items.map((it, i) => <li key={i}>{it}</li>)}</ul></Section>
       ))}
 
-      {/* Week by week */}
       {report.weeks.length > 0 && (
-        <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-2">
-          <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
-            <TrendingUp className="w-4 h-4 text-teal-400" />
-            <span>Week by week</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[10px] text-stone-300">
-              <thead><tr className="text-stone-400 text-left"><th className="pr-2 py-1">Week</th><th className="pr-2">Feeds</th><th className="pr-2">Sleep/day</th><th className="pr-2">Crying/day</th><th className="pr-2">Nights</th></tr></thead>
-              <tbody>
-                {report.weeks.map(w => (
-                  <tr key={w.weekIndex} className="border-t border-stone-800">
-                    <td className="pr-2 py-1 text-stone-200 font-medium">{w.weekIndex + 1}</td>
-                    <td className="pr-2">{w.feeds}</td>
-                    <td className="pr-2">{w.sleepHoursPerDay} h</td>
-                    <td className="pr-2">{w.cryingMinutesPerDay} min</td>
-                    <td className="pr-2">{w.nightWakings}</td>
-                  </tr>
-                ))}
-              </tbody>
+        <Section title="Week by week">
+          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Week by week table">
+            <table className="w-full text-base text-left tabular-nums">
+              <thead><tr className="text-stone-300">{['Week', 'Feeds', 'Sleep per day', 'Crying per day', 'Night wakings'].map(h => <th key={h} scope="col" className="pr-4 py-1.5 font-semibold align-bottom">{h}</th>)}</tr></thead>
+              <tbody>{report.weeks.map(w => <tr key={w.weekIndex} className="border-t border-stone-700"><th scope="row" className="pr-4 py-2">{w.weekIndex + 1}</th><td className="pr-4">{w.feeds}</td><td className="pr-4">{w.sleepHoursPerDay} h</td><td className="pr-4">{w.cryingMinutesPerDay} min</td><td>{w.nightWakings}</td></tr>)}</tbody>
             </table>
           </div>
-        </div>
+        </Section>
       )}
 
-      {report.milestonesReached.length > 0 && (
-        <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-1.5">
-          <div className="flex items-center space-x-2 text-xs font-bold text-stone-200">
-            <Award className="w-4 h-4 text-amber-300" /><span>Milestones reached</span>
-          </div>
-          <p className="text-[11px] text-stone-300 leading-relaxed">{report.milestonesReached.join(' • ')}</p>
-        </div>
-      )}
-
-      {/* What now */}
-      <div className="p-4 rounded-2xl bg-stone-800/40 border border-stone-700/60 space-y-2">
-        <div className="text-xs font-bold text-stone-200">What now?</div>
-        <button onClick={onKeepGoing} className="w-full py-2.5 rounded-xl bg-teal-700 text-white text-xs font-semibold">Keep caring for {baby.name}</button>
-        <button
-          onClick={() => (confirmReset ? onStartAgain() : setConfirmReset(true))}
-          className={`w-full py-2.5 rounded-xl text-xs font-semibold border ${confirmReset ? 'bg-rose-800 border-rose-700 text-white' : 'bg-stone-900 border-stone-700 text-stone-300'}`}
-        >
-          {confirmReset ? 'Yes — delete everything and start a new journey' : 'Start again with a new baby'}
+      <Section title="What now?">
+        <button type="button" onClick={onKeepGoing} className={primaryButton}>Keep caring for {baby.name}</button>
+        <button type="button" onClick={() => (confirmReset ? onStartAgain() : setConfirmReset(true))} className={`w-full min-h-12 px-5 rounded-full text-base font-semibold ${confirmReset ? 'bg-rose-800 text-white' : 'bg-stone-800 text-stone-100 hover:bg-stone-700'}`}>
+          {confirmReset ? 'Yes, delete everything and start again' : 'Start again with a new baby'}
         </button>
-        {confirmReset && <p className="text-[10px] text-amber-200">This deletes {baby.name}, the timeline and the journal from this browser. Downloaded backups won’t be deleted. There is no undo.</p>}
-      </div>
-
-      <p className="text-[10px] text-stone-400 text-center pb-4">Scores and summaries are reflective tools, not a verdict on you as a future parent.</p>
+        {confirmReset && <p className="text-base text-lamp">This deletes {baby.name}, the timeline and the book from this browser. Downloaded backups won't be deleted. There is no undo.</p>}
+      </Section>
+      <p className="text-sm text-stone-300">These summaries are for looking back. They are not a verdict on you as a parent.</p>
     </div>
   );
 };
