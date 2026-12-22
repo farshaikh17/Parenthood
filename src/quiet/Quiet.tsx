@@ -38,6 +38,7 @@ export const Quiet: React.FC = () => {
   const [sound, setSound] = useState(prefs.sound);
   const [minutes, setMinutes] = useState<(typeof TIMER_ORDER)[number]>(0);
   const [over, setOver] = useState(false);
+  const [fades, setFades] = useState(0);
   const [breathing, setBreathing] = useState(false);
   const [breath, setBreath] = useState<'in' | 'out'>('out');
   const [bar, setBar] = useState(true);
@@ -50,7 +51,7 @@ export const Quiet: React.FC = () => {
   const [moving, setMoving] = useState(!still);
   const [baby] = useState(ownBaby);
   const song = useSyncExternalStore(soundFx.subscribe, soundFx.playing);
-  const root = useRef<HTMLDivElement>(null), seats = useRef<HTMLDivElement>(null), hide = useRef<number | undefined>(undefined), count = useRef(0);
+  const root = useRef<HTMLDivElement>(null), seats = useRef<HTMLDivElement>(null), hide = useRef<number | undefined>(undefined), count = useRef(0), blind = useRef(false);
   const scene = SCENES.find(s => s.id === id)!, light = lightFor(scene, choice, now.getHours() + now.getMinutes() / 60);
 
   useEffect(() => { const row = seats.current, on = row?.querySelector<HTMLElement>('[aria-pressed="true"]'); if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.clientWidth) / 2; }, [id]);
@@ -62,7 +63,8 @@ export const Quiet: React.FC = () => {
   useEffect(() => { const go = () => { const next = sceneFrom(location.hash); if (next) { setId(next); setMarks([]); } }; window.addEventListener('hashchange', go); return () => window.removeEventListener('hashchange', go); }, []);
 
   useEffect(() => { soundFx.keepPlaying(true); return () => { soundFx.keepPlaying(false); soundFx.setAmbience('none'); soundFx.stopLullaby(); }; }, []);
-  useEffect(() => { soundFx.setEnabled(sound && !over); }, [sound, over]);
+  // Asked again after a fade, so choosing a longer time brings the sound back
+  useEffect(() => { soundFx.setEnabled(sound && !over); }, [sound, over, fades]);
   useEffect(() => { soundFx.setAmbience(over ? 'none' : scene.sound); }, [scene, over]);
 
   // The screen stays on while you're looking, and is let go when the time is up
@@ -85,7 +87,7 @@ export const Quiet: React.FC = () => {
       if (left <= FADE * 1000 && !fading) { fading = true; soundFx.fadeAway(Math.max(0.5, left / 1000)); }
       if (left <= 0) { setOver(true); setBreathing(false); }
     }, 1000);
-    return () => { window.clearInterval(t); if (fading) { soundFx.setEnabled(false); } };
+    return () => { window.clearInterval(t); if (fading) setFades(n => n + 1); };
   }, [minutes, over]);
 
   useEffect(() => {
@@ -110,8 +112,10 @@ export const Quiet: React.FC = () => {
   useEffect(() => { const on = () => setFull(Boolean(document.fullscreenElement)); document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on); }, []);
 
   const touch = (e: React.PointerEvent) => {
+    // While the controls are away, a touch is for the scene and never for a button nobody can see
+    blind.current = !bar && !over;
     setWoken(true); stir();
-    if (over || (e.target as HTMLElement).closest('button, a')) return;
+    if (over || (!blind.current && (e.target as HTMLElement).closest('button, a'))) return;
     const key = ++count.current, r = root.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (id === 'rain' || (id === 'sea' && y < r.height * 0.45) || (id === 'fire' && y > r.height * 0.7)) return;
     setMarks(m => [...m.slice(-5), { key, x, y }]);
@@ -124,7 +128,7 @@ export const Quiet: React.FC = () => {
   const shown = bar && !over;
 
   return (
-    <main ref={root} className={`quiet text-stone-100 ${moving ? 'quiet--moving' : ''} ${shown || over ? '' : 'cursor-none'}`} onPointerDown={touch} onPointerMove={e => { if (e.pointerType === 'mouse' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) stir(); }} onKeyDown={stir} onFocus={stir}>
+    <main ref={root} className={`quiet text-stone-100 ${moving ? 'quiet--moving' : ''} ${shown || over ? '' : 'cursor-none'}`} onPointerDown={touch} onClickCapture={e => { if (blind.current && e.detail > 0) { e.preventDefault(); e.stopPropagation(); } blind.current = false; }} onPointerMove={e => { if (e.pointerType === 'mouse' && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2)) stir(); }} onKeyDown={stir} onFocus={stir}>
       <div className="absolute inset-0" role="img" aria-label={`${scene.title}, moving slowly.`}><SceneArt id={id} light={light} season={seasonAt(now.getTime())} marks={marks} baby={baby} /></div>
 
       {breathing && !over && (
