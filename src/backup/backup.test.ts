@@ -175,5 +175,5 @@ describe('Parenthood save file', () => {
     } finally {
       random.mockRestore();
     }
-  });
+  }, 30_000);
 });

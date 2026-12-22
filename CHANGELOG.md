@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.1
+
+- Took out "Just sit for a while". Parenthood is about parenting, so the whole app is the baby again.
+- "Send Parenthood to someone" stays, in Settings.
+- Whoever covers while you're away no longer hands back a baby who is beyond settling. Ordinary needs are still yours.
+- Fixed a second tab that sometimes couldn't save or delete after the first one closed.
+
 ## 3.3.0
 
 ### Just sit for a while

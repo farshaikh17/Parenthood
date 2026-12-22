@@ -9,10 +9,7 @@ import { SONGS, songBeats, type Song } from './songs';
  * Every sound is made on the device; there are no recordings to download.
  * Browsers only allow sound after a tap, so every call may silently do nothing.
  */
-export type Ambience = 'none' | 'night' | 'rain' | 'day' | QuietSound;
-/** Fuller sounds, for sitting and listening to. */
-export type QuietSound = 'train' | 'downpour' | 'sea' | 'wind' | 'fire' | 'hush';
-const QUIET: readonly string[] = ['train', 'downpour', 'sea', 'wind', 'fire', 'hush'] satisfies QuietSound[];
+export type Ambience = 'none' | 'night' | 'rain' | 'day';
 export type CareSound = 'feed' | 'nurse' | 'feed_solids' | 'burp' | 'change_diaper' | 'cuddle' | 'put_to_sleep' | 'observe' | 'parent_break' | 'tummy_time' | 'bathe';
 
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
@@ -24,7 +21,6 @@ class SoundSynthesizer {
   private noise!: AudioBuffer;
   private enabled = true;
   private waiting = false;
-  private carryOn = false;
   private nextSong = 0;
   /** Each baby has a voice of their own. */
   private pitch = 1;
@@ -68,7 +64,7 @@ class SoundSynthesizer {
         if (this.ambience !== 'none') window.setTimeout(() => this.setAmbience(this.ambience, true), 0);
         document.addEventListener('visibilitychange', () => {
           const c = this.ctx as AudioContext;
-          if (document.visibilityState === 'hidden') { if (!this.carryOn) c.suspend?.(); } else if (this.enabled) c.resume?.();
+          if (document.visibilityState === 'hidden') c.suspend?.(); else if (this.enabled) c.resume?.();
         });
       }
       if (this.ctx.state === 'suspended' && document.visibilityState !== 'hidden') (this.ctx as AudioContext).resume?.().catch(() => {});
@@ -91,19 +87,9 @@ class SoundSynthesizer {
   public setEnabled(enabled: boolean) {
     if (enabled === this.enabled) return;
     this.enabled = enabled;
-    if (this.ctx) { this.master.gain.cancelScheduledValues(this.ctx.currentTime); this.master.gain.setTargetAtTime(enabled ? 0.9 : 0, this.ctx.currentTime, 0.05); }
+    if (this.ctx) this.master.gain.setTargetAtTime(enabled ? 0.9 : 0, this.ctx.currentTime, 0.05);
     if (!enabled) { this.stopLullaby(); this.stopAmbience(); }
     else this.setAmbience(this.ambience, true);
-  }
-
-  /** Whether sound keeps going behind another app, where the phone allows it. */
-  public keepPlaying(on: boolean) { this.carryOn = on; }
-
-  /** Everything gets quieter until it's gone. Turn sound off and on again to bring it back. */
-  public fadeAway(seconds: number) {
-    if (!this.ctx) return;
-    const g = this.master.gain, now = this.ctx.currentTime;
-    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + seconds);
   }
 
   public setVoice(seed: string) {
@@ -125,12 +111,12 @@ class SoundSynthesizer {
     return g;
   }
 
-  private hiss(at: number, seconds: number, type: BiquadFilterType, from: number, to: number, q: number, peak: number, attack = 0.04, dest: AudioNode = this.master) {
+  private hiss(at: number, seconds: number, type: BiquadFilterType, from: number, to: number, q: number, peak: number, attack = 0.04) {
     const ctx = this.ctx!, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
     s.buffer = this.noise; s.loop = true;
     f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + seconds);
-    s.connect(f); f.connect(this.out(at, peak, attack, Math.max(0, seconds * 0.3), seconds * 0.7 - attack / 2, dest));
+    s.connect(f); f.connect(this.out(at, peak, attack, Math.max(0, seconds * 0.3), seconds * 0.7 - attack / 2));
     s.start(at, Math.random() * 2); s.stop(at + seconds + 0.1);
   }
 
@@ -239,10 +225,10 @@ class SoundSynthesizer {
     });
   }
 
-  private thud(at: number, from: number, to: number, seconds: number, peak: number, dest: AudioNode = this.master) {
+  private thud(at: number, from: number, to: number, seconds: number, peak: number) {
     const o = this.ctx!.createOscillator();
     o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + seconds);
-    o.connect(this.out(at, peak, 0.008, 0, seconds, dest)); o.start(at); o.stop(at + seconds + 0.05);
+    o.connect(this.out(at, peak, 0.008, 0, seconds)); o.start(at); o.stop(at + seconds + 0.05);
   }
 
   private drop(at: number, freq: number) {
@@ -289,13 +275,12 @@ class SoundSynthesizer {
     if (!this.ctx) { this.waitForTap(); return; }
     this.run(at => {
       const ctx = this.ctx!, out = ctx.createGain(), sources: AudioScheduledSourceNode[] = [];
-      out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(QUIET.includes(kind) ? 2.4 : 1, at + 3); out.connect(this.master);
+      out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(1, at + 3); out.connect(this.master);
       const bed = (type: BiquadFilterType, freq: number, level: number) => {
         const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
         s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = level;
         s.connect(f); f.connect(g); g.connect(out); s.start(at); sources.push(s);
       };
-      if (QUIET.includes(kind)) { this.ambienceNodes = { out, sources, timer: this.quiet(kind as QuietSound, at, out, sources) }; return; }
       bed('lowpass', 220, 0.03);
       if (kind === 'rain') { bed('highpass', 1800, 0.006); bed('bandpass', 700, 0.022); }
       const event = () => {
@@ -306,61 +291,6 @@ class SoundSynthesizer {
         if (kind === 'rain') for (let i = 0; i < 2; i++) this.chirp(t + Math.random() * 1.4, 900 + Math.random() * 700, 1900, 0.03, 0.012, out);
       };
       this.ambienceNodes = { out, sources, timer: window.setInterval(event, kind === 'night' ? 2300 : 1900) };
-    });
-  }
-
-  /** Beds of noise that breathe, and small things that happen in them. Returns the timer that keeps them coming. */
-  private quiet(kind: QuietSound, at: number, out: GainNode, sources: AudioScheduledSourceNode[]): number {
-    const ctx = this.ctx!, any = (a: number, b: number) => a + Math.random() * (b - a);
-    const bed = (type: BiquadFilterType, freq: number, q: number, level: number, swell?: { every: number; depth: number; bend?: number }) => {
-      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = level;
-      s.connect(f); f.connect(g); g.connect(out); s.start(at, Math.random() * 2); sources.push(s);
-      if (!swell) return;
-      const lfo = ctx.createOscillator(), depth = ctx.createGain();
-      lfo.frequency.value = 1 / swell.every; depth.gain.value = level * swell.depth; lfo.connect(depth); depth.connect(g.gain);
-      if (swell.bend) { const bend = ctx.createGain(); bend.gain.value = swell.bend; lfo.connect(bend); bend.connect(f.frequency); }
-      lfo.start(at); sources.push(lfo);
-    };
-    let every = 2, happen: (t: number) => void = () => {};
-    if (kind === 'train') {
-      bed('lowpass', 130, 0.7, 0.34, { every: 9, depth: 0.2 }); bed('bandpass', 420, 0.6, 0.035); bed('highpass', 2600, 0.5, 0.0035, { every: 23, depth: 0.7 });
-      // Two wheels, a gap, two wheels
-      every = 1.9;
-      happen = t => { for (const [d, l] of [[0, 1], [0.17, 0.72], [0.62, 0.85], [0.79, 0.6]]) { this.thud(t + d, 128, 62, 0.13, 0.13 * l, out); this.hiss(t + d, 0.05, 'bandpass', 1500, 900, 1.4, 0.016 * l, 0.006, out); } };
-    } else if (kind === 'downpour') {
-      bed('highpass', 1500, 0.4, 0.016, { every: 17, depth: 0.35 }); bed('bandpass', 620, 0.5, 0.085, { every: 29, depth: 0.25 }); bed('lowpass', 170, 0.6, 0.1);
-      every = 0.55;
-      happen = t => { const f = any(700, 1700); this.chirp(t + any(0, 0.5), f, f * 1.9, 0.035, any(0.008, 0.026), out); };
-    } else if (kind === 'sea') {
-      bed('lowpass', 420, 0.5, 0.16, { every: 11, depth: 0.75, bend: 170 }); bed('bandpass', 1500, 0.4, 0.022, { every: 11, depth: 0.95, bend: 500 }); bed('lowpass', 260, 0.5, 0.1, { every: 17, depth: 0.6 });
-    } else if (kind === 'wind') {
-      bed('bandpass', 330, 2.2, 0.17, { every: 13, depth: 0.7, bend: 110 }); bed('bandpass', 620, 4, 0.05, { every: 19, depth: 0.9, bend: 170 }); bed('lowpass', 150, 0.5, 0.09);
-    } else if (kind === 'fire') {
-      bed('lowpass', 210, 0.6, 0.14, { every: 5, depth: 0.3 }); bed('bandpass', 900, 0.7, 0.009);
-      every = 0.42;
-      happen = t => { const n = Math.random() < 0.3 ? 3 : 1; for (let i = 0; i < n; i++) this.hiss(t + any(0, 0.4), any(0.015, 0.05), 'bandpass', any(1300, 3800), 900, 2, any(0.03, 0.13), 0.003, out); if (Math.random() < 0.18) for (let i = 0; i < 3; i++) this.chirp(t + i * 0.07, 4100, 4100, 0.035, 0.007, out); };
-    } else {
-      bed('lowpass', 300, 0.4, 0.14, { every: 8, depth: 0.35 }); bed('bandpass', 700, 0.5, 0.02, { every: 8, depth: 0.5 });
-      // Somebody very small, breathing
-      every = 4.4;
-      happen = t => { this.hiss(t, 1.3, 'bandpass', 800, 1300, 1.6, 0.012, 0.6, out); this.hiss(t + 1.7, 1.6, 'bandpass', 1100, 600, 1.6, 0.015, 0.4, out); };
-    }
-    // On the audio clock and a little ahead, so the wheels never stumble
-    let next = at + 1;
-    const keep = () => { if (next < ctx.currentTime) next = ctx.currentTime + 0.1; while (next < ctx.currentTime + 2.5) { happen(next); next += every; } };
-    keep();
-    return window.setInterval(keep, 600);
-  }
-
-  /** What each quiet place says when you touch it. */
-  public playQuietTouch(kind: QuietSound) {
-    this.run(at => {
-      if (kind === 'train') for (const f of [392, 466.2, 587.3]) { const o = this.ctx!.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(f * 0.985, at); o.frequency.linearRampToValueAtTime(f, at + 0.2); o.connect(this.out(at, 0.022, 0.18, 0.5, 1.1)); o.start(at); o.stop(at + 2); }
-      else if (kind === 'sea') this.hiss(at, 1.4, 'bandpass', 500, 1400, 0.8, 0.07, 0.3);
-      else if (kind === 'wind') for (const [d, l] of [[0, 0.28], [0.5, 0.16], [0.74, 0.6]]) { const o = this.ctx!.createOscillator(); o.frequency.setValueAtTime(350, at + d); o.frequency.linearRampToValueAtTime(318, at + d + l); o.connect(this.out(at + d, 0.05, 0.05, l * 0.5, l * 0.5)); o.start(at + d); o.stop(at + d + l + 0.3); }
-      else if (kind === 'fire') [96, 91, 88].forEach((n, i) => this.tine(at + i * 0.11, n, 0.035, this.master));
-      else if (kind === 'hush') this.hiss(at, 1.3, 'bandpass', 1300, 500, 1.2, 0.03, 0.3);
     });
   }
 

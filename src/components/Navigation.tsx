@@ -15,7 +15,6 @@ import {
   Pause, 
   Volume2,
   VolumeX,
-  Armchair,
 } from 'lucide-react';
 import { AppScreen, SimulationSettings } from '../types';
 import { formatDevelopmentalAge } from '../simulation/clock';
@@ -78,7 +77,6 @@ export const TopAppBar: React.FC<{
           })}
         </div>
       )}
-      <a href="./quiet.html" aria-label="Just sit for a while" title="Just sit for a while" className="max-[359px]:hidden shrink-0 grid place-items-center w-11 h-11 -mr-1 rounded-full text-stone-300 hover:bg-stone-800"><Armchair className="w-6 h-6" /></a>
       <button type="button" onClick={() => onUpdateSettings({ soundEffectsEnabled: !settings.soundEffectsEnabled })} aria-pressed={settings.soundEffectsEnabled} aria-label="Sound" className="shrink-0 grid place-items-center w-11 h-11 -mr-1 rounded-full text-stone-300 hover:bg-stone-800">
         {settings.soundEffectsEnabled ? <Volume2 className="w-6 h-6" /> : <VolumeX className="w-6 h-6" />}
       </button>
