@@ -16,7 +16,7 @@ import { firstDay } from './firstDay';
 import { INITIAL_MILESTONES } from './initialData';
 import { notNow } from './pacing';
 import { isNightAt, keptAwakeBy, moodOf, TIRED } from './sleep';
-import { createMockBaby, createMockParents, createMockSettings, createMockState } from './testUtils';
+import { createMockBaby, createMockParents, createMockSettings, createMockState, createMockUserProfile } from './testUtils';
 
 const at = (hour: number) => new Date(2026, 3, 8, hour, 0, 0).getTime();
 const HOUR = 3_600_000;
@@ -177,5 +177,36 @@ describe('the first day, and coming back', () => {
   it('knows roughly how long until the next chapter', () => {
     expect(realDaysUntilAge(0, 7, DEFAULT_COMPRESSION_SCHEDULE)).toBe(3.5); expect(realDaysUntilAge(100, 50)).toBe(0);
     expect(Math.round(realDaysUntilAge(0, 365))).toBe(estimateRealDays(DEFAULT_COMPRESSION_SCHEDULE));
+  });
+});
+
+describe('handing the baby back', () => {
+  const back = (i: number, hours: number, ageDays: number, state = {}) => {
+    const T = Date.UTC(2027, 5, 1) + i * 6.1 * 36e5;
+    return runAwayCatchup({
+      baby: createMockBaby({ birthTimestamp: T - ageDays * 864e5, developmentalAgeDays: ageDays }), babyState: createMockState({ hunger: 20, lastFedTimestamp: T - 3e6, ...state }),
+      parents: createMockParents(), userProfile: createMockUserProfile(), settings: createMockSettings({ simulatedTimeMs: T, lastRealTimestampMs: T }),
+      actionRecords: [], events: [], milestones: INITIAL_MILESTONES, dayLogs: []
+    }, T + hours * 36e5);
+  };
+  it('never hands over a meltdown, but still leaves something to work out', () => {
+    vi.spyOn(Math, 'random').mockImplementation(dice(7));
+    let needs = 0, all = 0;
+    for (const age of [2, 45, 120, 240]) for (const hours of [1.5, 3, 9, 14]) for (let i = 0; i < 25; i++) {
+      const { babyState: s, actionRecords } = back(i, hours, age);
+      const when = (type: string) => actionRecords.filter(r => r.actionType === type).map(r => r.timestamp);
+      const bottles = when('feed'), cuddles = when('cuddle');
+      expect(bottles.every((t, j) => j === 0 || bottles[j - 1] - t >= 30 * 60_000)).toBe(true);
+      expect(new Set(cuddles).size).toBe(cuddles.length);
+      expect(s.mood).not.toBe('inconsolable');
+      all++; if (s.mood === 'fussy' || s.mood === 'active_crying' || s.mood === 'drowsy' || s.hunger > 55 || s.diaperSoiled > 50) needs++;
+    }
+    expect(needs / all).toBeGreaterThan(0.35);
+  });
+  it('does nothing for a baby you only looked away from', () => {
+    const upset = { hunger: 98, sleepiness: 95, diaperSoiled: 85, diaperType: 'dirty' as const, mood: 'inconsolable' as const, comfort: 0 };
+    const r = back(1, 0.05, 20, upset);
+    expect(r.babyState.mood).toBe('inconsolable');
+    expect(r.actionRecords).toHaveLength(0);
   });
 });

@@ -53,7 +53,12 @@ describe('Production journey / offline regression', () => {
         expect(before.actionRecords.length).toBeLessThanOrEqual(MAX_ACTIONS);
         expect(before.events.length).toBeLessThanOrEqual(MAX_EVENTS);
         const now = START + day * DAY;
+        const care = vi.spyOn(SimulationEngine, 'applyAction');
         const result = runAwayCatchup({ ...before, baby: before.baby!, babyState: before.babyState! }, now);
+        // Just before the handover, only a meltdown is seen to
+        for (const [, , cared, , , at] of care.mock.calls) if (at.simulatedTimeMs >= now - AUTOPILOT_DEFAULTS.handbackWindowMinutes * 60_000) expect(cared.mood).toBe('inconsolable');
+        care.mockRestore();
+        expect(result.babyState.mood).not.toBe('inconsolable');
         expect(result.processedSimMs).toBe(DAY);
         expect(result.settings.simulatedTimeMs).toBe(now);
         expect(result.settings.lastRealTimestampMs).toBe(now);
@@ -74,7 +79,7 @@ describe('Production journey / offline regression', () => {
         }
         const fresh = result.actionRecords.filter(a => a.timestamp > now - DAY);
         expect(fresh.length).toBe(Object.values(result.autopilotSummary!).reduce((a, n) => a + n, 0));
-        expect(fresh.every(a => a.source === 'autopilot' && a.timestamp < now - AUTOPILOT_DEFAULTS.handbackWindowMinutes * 60_000)).toBe(true);
+        expect(fresh.every(a => a.source === 'autopilot' && a.timestamp <= now)).toBe(true);
         expect(result.events[0]).toMatchObject({ type: 'away_summary', timestamp: now });
         expect(new Set(result.events.map(e => e.id)).size).toBe(result.events.length);
         const repeated = runAwayCatchup(result, now);

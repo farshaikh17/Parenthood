@@ -29,6 +29,7 @@ import { advanceDevelopmentalAge, DEFAULT_COMPRESSION_SCHEDULE } from './clock';
  *  - it reacts late (a need must persist for a while before it acts),
  *  - it never uses the caregiver-memory bonus and never improves the user's confidence,
  *  - it stops a short while before the user returns so there is a real current need,
+ *  - but nobody hands over a baby who is beyond settling: that is seen to first,
  *  - every action it takes is logged with source 'autopilot' so the user can see it,
  *  - total catch-up is capped (settings.awayCatchupMaxSimHours).
  * In a two-parent household the autopilot is presented as the partner covering; in a
@@ -57,6 +58,8 @@ export interface AwayCatchupResult extends AwayCatchupInput {
 export const AUTOPILOT_DEFAULTS = {
   /** Autopilot stops acting this many simulated minutes before the user returns. */
   handbackWindowMinutes: 25,
+  /** Shorter than this, nobody took over: a glance at another app doesn't calm a baby. */
+  properAbsenceMinutes: 60,
   /** A need must exceed its threshold for this long (sim minutes) before autopilot reacts. */
   reactionDelayMinutes: 20,
   thresholds: { hunger: 65, diaper: 60, gas: 45, sleepiness: 70 },
@@ -114,15 +117,30 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   let processed = 0;
   let minutesOverThreshold = { hunger: 0, diaper: 0, gas: 0, sleepiness: 0 };
   let minutesSinceLastAutopilot = cfg.minGapMinutes;
+  /** Seen to just before the handover. Nobody gives a second bottle ten minutes after the first. */
+  const lastThings = new Set<string>();
   const summary = { feeds: 0, changes: 0, burps: 0, settles: 0 };
 
-  const startSimTime = settings.simulatedTimeMs;
+  const act = (action: string) => {
+    const params = action === 'feed' ? { amountMl: baby.currentWeightGrams > 4500 ? 120 : 75 } : {};
+    const ageDays = Math.max(0, Math.floor((settings.simulatedTimeMs - baby.birthTimestamp) / 86400000));
+    const applied = SimulationEngine.applyAction(action, baby, state, parents, activeParentId, settings, params, { source: 'autopilot' });
+    events = applyCareEventOutcomes(events, state, applied.nextState, applied.record);
+    state = applied.nextState;
+    parents = applied.nextParents;
+    baby = applied.nextBaby;
+    actions = [applied.record, ...actions];
+    dayLogs = accumulateAction(dayLogs, ageDays, applied.record);
+    if (action === 'feed') summary.feeds++;
+    else if (action === 'change_diaper') summary.changes++;
+    else if (action === 'burp') summary.burps++;
+    else summary.settles++;
+  };
 
   while (processed < totalSimMs) {
     const delta = Math.min(stepMs, totalSimMs - processed);
     const deltaMin = delta / 60000;
     const tick = SimulationEngine.tick(baby, state, parents, onDutyParentId, settings, delta, events, milestones);
-    const ageDays = Math.max(0, Math.floor((settings.simulatedTimeMs + delta - baby.birthTimestamp) / 86400000));
     dayLogs = accumulateTickAcrossDays(dayLogs, baby.birthTimestamp, settings.simulatedTimeMs, delta, state, tick.nextState, tick.nextParents, tick.newEvents);
     baby = tick.nextBaby;
     state = tick.nextState;
@@ -143,51 +161,41 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
 
     const remainingMin = (totalSimMs - processed) / 60000;
     const inHandbackWindow = remainingMin <= cfg.handbackWindowMinutes;
+    if (autopilotOn && inHandbackWindow && totalSimMs >= cfg.properAbsenceMinutes * 60000) {
+      // Worst need first, and only until the meltdown is over: whatever is left is the user's to work out
+      for (let tries = 0; tries < 4 && state.mood === 'inconsolable'; tries++) {
+        const worst = [
+          { action: 'feed', over: state.hunger - 55 },
+          { action: 'change_diaper', over: (state.diaperSoiled - 45) * 0.6 },
+          { action: 'burp', over: (state.gasDiscomfort - 20) * 0.5 },
+          { action: 'cuddle', over: state.isSleeping ? 0 : state.sleepiness - 70 }
+        ].filter(n => n.over > 0 && !lastThings.has(n.action)).sort((a, b) => b.over - a.over)[0]?.action ?? 'cuddle';
+        lastThings.add(worst);
+        act(worst);
+      }
+    }
     if (!autopilotOn || inHandbackWindow || minutesSinceLastAutopilot < cfg.minGapMinutes) continue;
 
     // Pick at most one baseline action, in priority order
     let action: string | null = null;
-    let params: any = {};
-    if (minutesOverThreshold.hunger >= cfg.reactionDelayMinutes) { action = 'feed'; params = { amountMl: baby.currentWeightGrams > 4500 ? 120 : 75 }; }
+    if (minutesOverThreshold.hunger >= cfg.reactionDelayMinutes) action = 'feed';
     else if (minutesOverThreshold.diaper >= cfg.reactionDelayMinutes) action = 'change_diaper';
     else if (minutesOverThreshold.gas >= cfg.reactionDelayMinutes) action = 'burp';
     else if (minutesOverThreshold.sleepiness >= cfg.reactionDelayMinutes) action = state.hunger > 60 || state.gasDiscomfort > 55 ? 'cuddle' : 'put_to_sleep';
 
     if (!action) continue;
 
-    const applied = SimulationEngine.applyAction(action, baby, state, parents, activeParentId, settings, params, { source: 'autopilot' });
-    events = applyCareEventOutcomes(events, state, applied.nextState, applied.record);
-    state = applied.nextState;
-    parents = applied.nextParents;
-    baby = applied.nextBaby;
-    actions = [applied.record, ...actions];
-    dayLogs = accumulateAction(dayLogs, ageDays, applied.record);
+    act(action);
     minutesSinceLastAutopilot = 0;
-    if (action === 'feed') summary.feeds++;
-    else if (action === 'change_diaper') summary.changes++;
-    else if (action === 'burp') summary.burps++;
-    else summary.settles++;
 
     // A caregiver burps straight after a feed, and settles a drowsy baby in the same sitting
     if (action === 'feed') {
       if (state.gasDiscomfort > 35) {
-        const burped = SimulationEngine.applyAction('burp', baby, state, parents, activeParentId, settings, {}, { source: 'autopilot' });
-        events = applyCareEventOutcomes(events, state, burped.nextState, burped.record);
-        state = burped.nextState;
-        parents = burped.nextParents;
-        actions = [burped.record, ...actions];
-        dayLogs = accumulateAction(dayLogs, ageDays, burped.record);
-        summary.burps++;
+        act('burp');
       }
       const nightNow = isNighttimeHour(new Date(settings.simulatedTimeMs).getHours(), settings);
       if (!state.isSleeping && (state.sleepiness > 50 || nightNow)) {
-        const settled = SimulationEngine.applyAction('cuddle', baby, state, parents, activeParentId, settings, {}, { source: 'autopilot' });
-        events = applyCareEventOutcomes(events, state, settled.nextState, settled.record);
-        state = settled.nextState;
-        parents = settled.nextParents;
-        actions = [settled.record, ...actions];
-        dayLogs = accumulateAction(dayLogs, ageDays, settled.record);
-        summary.settles++;
+        act('cuddle');
       }
     }
   }
@@ -237,7 +245,6 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   // A brief tab switch is not an absence worth a timeline entry
   if (totalSimMs >= 10 * 60 * 1000 || totalAuto > 0) events = [summaryEvent, ...events];
 
-  void startSimTime;
   return {
     baby,
     babyState: state,
