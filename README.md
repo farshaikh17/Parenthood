@@ -11,6 +11,9 @@ It is not medical advice or an assessment of anyone's fitness to parent.
 ## What’s included
 - A real-time care clock and an accelerated development clock.
 - A drawn baby whose face and body show how they feel. Home describes what you'd notice; the numbers are one step away.
+- Touch to investigate, and rocking by hand. A keyboard or a single button does both.
+- Sound made entirely on the device: a voice for each baby, weather, care and three lullabies.
+- Seven chapters, and a film of your own pictures.
 - Sixteen firsts and milestones, each a picture for the wall that can be saved as an image.
 - Seven hidden traits per baby, learned through care.
 - Care actions, away-care, an event timeline, and factual journals and reports.

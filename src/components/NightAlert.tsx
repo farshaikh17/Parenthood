@@ -4,7 +4,6 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Moon } from 'lucide-react';
 import { soundFx } from '../utils/audio';
 
 interface NightAlertProps {
@@ -47,7 +46,7 @@ export const NightAlert: React.FC<NightAlertProps> = ({ babyName, atMs, cryInten
     // The cry grows louder the longer it goes unanswered (tracked here, not via render state, to avoid a stale value)
     const startedAt = Date.now();
     const id = setInterval(() => soundFx.playCry(Math.min(1, intensity + (Date.now() - startedAt) / 120_000), 4), 5000);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); soundFx.hush(); };
   }, [soundEnabled, cryIntensity]);
 
   const time = new Date(atMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -56,24 +55,20 @@ export const NightAlert: React.FC<NightAlertProps> = ({ babyName, atMs, cryInten
       ref={dialog}
       aria-labelledby="night-alert-title"
       aria-describedby="night-alert-description"
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto border-0 bg-black p-0 text-stone-200"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto border-0 bg-stone-950 p-0 text-stone-200"
       onCancel={(event) => { event.preventDefault(); onGoToBaby(); }}
     >
-      <div className="flex min-h-full flex-col items-center justify-center p-6 text-center select-none sm:p-8">
+      <div className="flex min-h-full flex-col items-center justify-center px-6 py-8 text-center select-none">
         <h2 id="night-alert-title" className="sr-only">Night alert</h2>
-        <Moon aria-hidden="true" className="mb-6 h-8 w-8 shrink-0 text-indigo-300/70" />
-        <div className="text-5xl font-semibold tracking-tight text-stone-100">{time}</div>
-        <p id="night-alert-description" className="mt-6 max-w-full text-lg text-stone-300 [overflow-wrap:anywhere]">{babyName} is crying.</p>
-        <div className="mt-2 text-xs text-stone-400">{seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`} so far</div>
-        <button
-          ref={goToBaby}
-          type="button"
-          onClick={onGoToBaby}
-          className="mt-8 max-w-full rounded-2xl border border-stone-700 bg-stone-800 px-6 py-3 text-sm font-medium text-stone-100 [overflow-wrap:anywhere] hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:mt-12"
-        >
-          Go to {babyName}
-        </button>
-        <p className="mt-6 max-w-xs text-xs text-stone-400 sm:mt-8">This is the simulation's night. Nothing here is medical advice.</p>
+        {/* The baby monitor on the bedside table: more lights, more noise */}
+        <div aria-hidden="true" className="flex items-end gap-2 h-16">
+          {[0, 1, 2, 3, 4, 5, 6].map(i => <span key={i} className={`monitor-bar w-3 rounded-full ${i > 4 ? 'bg-rose-400' : 'bg-lamp'}`} style={{ height: `${22 + i * 6}px`, animationDelay: `${-i * 0.13}s` }} />)}
+        </div>
+        <p className="mt-10 font-story text-7xl font-bold leading-none text-stone-50">{time}</p>
+        <p id="night-alert-description" className="mt-6 max-w-full font-story text-2xl text-lamp [overflow-wrap:anywhere]">{babyName} is crying.</p>
+        <p className="mt-1 text-base text-stone-300 tabular-nums">{seconds < 60 ? `${seconds} seconds` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`} so far</p>
+        <button ref={goToBaby} type="button" onClick={onGoToBaby} className="mt-12 min-h-14 max-w-full px-9 py-3 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-xl font-bold [overflow-wrap:anywhere]">Go to {babyName}</button>
+        <p className="mt-8 max-w-xs text-sm text-stone-300">You can turn night alerts off in Settings.</p>
       </div>
     </dialog>
   );

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0
+
+### New
+- **Touch the baby.** Stroke a cheek, rest a hand on the tummy, offer a finger, tickle a foot. Each answers for one need, so you can rule things in and out. The baby's eyes follow your finger.
+- **Rock them yourself.** A cuddle puts the baby in your arms. Drag slowly from side to side, or let the app do it. Rocking too fast never works. Stay as long as you like.
+- **Sound.** Every baby has a voice of their own, each kind of care has its sound, and the room has night crickets, birds or rain. All of it is made on the device. One tap in the header turns it off.
+- **A music box** with three old lullabies.
+- **An arrival.** The story now opens with meeting the baby.
+- **Seven chapters** across the six months, with a page for each in the book.
+- **The film.** Your pictures in order, with music, from the third picture onwards.
+- **Write on the back** of any picture. Your words appear in the film and the diary.
+- **Save the whole wall** as one image.
+- Weather outside the window, a lamp that works, and sometimes the cat from next door.
+
+### Changed
+- The night alert looks like a baby monitor and has larger text.
+- The phone's back button goes back to the room instead of leaving the app.
+
 ## 1.1.0
 
 ### New

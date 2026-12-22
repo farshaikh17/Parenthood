@@ -41,8 +41,13 @@ import { AppShell } from './components/AppShell';
 import { TopAppBar, BottomNavigationBar } from './components/Navigation';
 import { CareSheet, needsSheet } from './components/CareSheet';
 import { KeepsakeDialog } from './components/KeepsakeDialog';
+import { HoldScene } from './components/HoldScene';
+import { Arrival } from './components/Arrival';
+import { ChapterCard } from './components/ChapterCard';
 import type { CareMoment } from './scene/Nursery';
-import { collected, keepsakes } from './scene/keepsakes';
+import { collected, keepsakes, type Keepsake } from './scene/keepsakes';
+import { chapterIndex } from './simulation/chapters';
+import { isPictureNote, pictureNote, withPictureNote } from './simulation/notes';
 
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { CarersScreen, type Carers } from './screens/CarersScreen';
@@ -69,9 +74,10 @@ function getInitialDataWithCatchup() {
     restoreWarning = 'The restored save could not be opened. Restore another backup or reload before continuing.';
   }
   loaded ??= loadSavedAppData();
-  if (!loaded.baby || !loaded.babyState) return { ...loaded, restoredRaw, restoreWarning, picturesSeen: [] as string[] };
+  if (!loaded.baby || !loaded.babyState) return { ...loaded, restoredRaw, restoreWarning, picturesSeen: [] as string[], chapterSeen: 0 };
   // Taken before the catch-up, so a first that happened while away still gets its moment
   const picturesSeen = collected(keepsakes(loaded.baby, loaded.dayLogs, loaded.milestones)).map(k => k.id);
+  const chapterSeen = chapterIndex(getDevelopmentalAgeDays(loaded.baby));
   const now = Date.now();
   const result = runAwayCatchup(
     {
@@ -100,6 +106,7 @@ function getInitialDataWithCatchup() {
     milestones: result.milestones,
     dayLogs: result.dayLogs,
     picturesSeen,
+    chapterSeen,
   };
 }
 
@@ -119,6 +126,8 @@ const SCREEN_TITLES: Partial<Record<AppScreen, string>> = {
   settings: 'Settings',
   journey_report: 'Journey report',
 };
+
+const isMain = (s: AppScreen) => ['dashboard', 'needs_status', 'parent_status', 'event_history', 'journal', 'settings'].includes(s);
 
 export default function App() {
   // Load local persistent storage data with continuity catch-up
@@ -164,11 +173,16 @@ export default function App() {
   // Care that is playing out in the room right now
   const [moment, setMoment] = useState<CareMoment | null>(null);
   const momentTimer = useRef<number | undefined>(undefined);
-  const performRef = useRef<(actionType: string, params?: any) => void>(() => {});
+  const performRef = useRef<(actionType: string, params?: any) => string | undefined>(() => undefined);
   useEffect(() => () => window.clearTimeout(momentTimer.current), []);
   // Firsts already shown; a new one opens its picture
   const picturesSeen = useRef(new Set(initialData.picturesSeen));
   const [newPicture, setNewPicture] = useState<{ id: string; others: number } | null>(null);
+  // The baby is in the player's arms, being rocked
+  const [holding, setHolding] = useState<{ result: string | null } | null>(null);
+  const [arriving, setArriving] = useState(false);
+  const chapterSeen = useRef(initialData.chapterSeen);
+  const [newChapter, setNewChapter] = useState<number | null>(null);
   // Short-lived feedback after an action ("what happened after I did it?")
   const [feedback, setFeedback] = useState<{ text: string; tone: 'good' | 'neutral' | 'bad' } | null>(null);
   // M7: the baby-monitor overlay (dark screen + crying, needs hidden until you "go to" the baby)
@@ -184,6 +198,7 @@ export default function App() {
   useEffect(() => {
     soundFx.setEnabled(settings.soundEffectsEnabled);
   }, [settings.soundEffectsEnabled]);
+  useEffect(() => { if (baby) soundFx.setVoice(baby.id + baby.name); }, [baby?.id, baby?.name]);
 
   const snapshot: AppSavedData = {
     userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs,
@@ -325,7 +340,7 @@ export default function App() {
   useEffect(() => {
     if (!baby) return;
     const today = getCareDayNumber(baby, settings);
-    const missing = dayLogs.filter(d => d.dayNumber < today && !journalEntries.some(j => j.dayNumber === d.dayNumber));
+    const missing = dayLogs.filter(d => d.dayNumber < today && !journalEntries.some(j => j.dayNumber === d.dayNumber && !isPictureNote(j)));
     if (missing.length === 0) return;
     const entries = missing.map(d => autoJournalEntry(baby, d.dayNumber, d, baby.birthTimestamp + (d.dayNumber + 1) * 86400000, milestones, events));
     setJournalEntries(prev => [...entries.reverse(), ...prev]);
@@ -437,8 +452,9 @@ export default function App() {
       createdAt: Date.now(),
     });
     setSettings(prev => ({ ...prev, difficulty: carers.difficulty, nighttimeAlertsEnabled: carers.nighttimeAlerts, simulatedTimeMs: Date.now(), lastRealTimestampMs: Date.now(), isPaused: false }));
+    chapterSeen.current = 0;
     setCurrentScreen('dashboard');
-    soundFx.playSuccessChime();
+    setArriving(true);
   };
 
   // Care Action Handler
@@ -468,13 +484,17 @@ export default function App() {
       text: result.feedbackMessage,
       tone: result.record.effectiveness === 'excellent' ? 'good' : result.record.effectiveness === 'ineffective' ? 'bad' : 'neutral'
     });
-    if (result.record.effectiveness !== 'ineffective') soundFx.playSuccessChime();
+    if (result.record.effectiveness !== 'ineffective') {
+      if (actionType === 'burp') soundFx.playBurp(); else if (actionType !== 'cuddle') soundFx.playSuccessChime();
+    }
+    return result.feedbackMessage;
   };
 
   // The timer below must act on the latest state, not on the state when care began
   performRef.current = handlePerformAction;
   const startCare = (actionType: string, params?: any) => {
     if (moment) return;
+    soundFx.playCare((actionType === 'feed' && params?.method === 'nursing' ? 'nurse' : actionType) as CareMoment);
     setActiveActionModal(null);
     setFeedback(null);
     setNightAlert(null);
@@ -485,11 +505,28 @@ export default function App() {
       performRef.current(actionType, params);
     }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : CARE_MOMENT_MS);
   };
-  const requestCare = (actionType: string) => (needsSheet(actionType) ? setActiveActionModal(actionType) : startCare(actionType));
+  const requestCare = (actionType: string) => {
+    if (actionType === 'cuddle') {
+      if (moment) return;
+      setFeedback(null);
+      setNightAlert(null);
+      setCurrentScreen('dashboard');
+      setHolding({ result: null });
+    } else if (needsSheet(actionType)) setActiveActionModal(actionType);
+    else startCare(actionType);
+  };
+  // However short, being held counts once
+  const holdCounts = () => { if (holding && holding.result === null) setHolding({ result: performRef.current('cuddle') ?? '' }); };
+  const endHold = (cot: boolean) => {
+    if (holding && holding.result === null) performRef.current('cuddle');
+    setHolding(null);
+    if (cot) startCare('put_to_sleep');
+  };
+  const covered = Boolean(holding || arriving || newChapter !== null || newPicture || nightAlert);
 
   // A first of any kind: open its picture once the room is quiet
   useEffect(() => {
-    if (!baby || moment || activeActionModal || nightAlert || newPicture) return;
+    if (!baby || moment || activeActionModal || covered) return;
     const fresh = collected(keepsakes(baby, dayLogs, milestones)).filter(k => !picturesSeen.current.has(k.id));
     if (!fresh.length) return;
     const t = window.setTimeout(() => {
@@ -499,7 +536,31 @@ export default function App() {
     return () => window.clearTimeout(t);
     // Keyed on what has been collected, so the every-second tick doesn't restart the wait
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baby ? collected(keepsakes(baby, dayLogs, milestones)).length : 0, moment, activeActionModal, nightAlert, newPicture]);
+  }, [baby ? collected(keepsakes(baby, dayLogs, milestones)).length : 0, moment, activeActionModal, covered]);
+
+  // A new chapter, once nothing else is happening
+  const chapter = baby ? chapterIndex(getDevelopmentalAgeDays(baby)) : 0;
+  useEffect(() => {
+    if (!baby || chapter <= chapterSeen.current || moment || activeActionModal || covered || currentScreen !== 'dashboard') return;
+    const t = window.setTimeout(() => { chapterSeen.current = chapter; setNewChapter(chapter); }, 1200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter, moment, activeActionModal, covered, currentScreen]);
+
+  // The phone's back button goes back to the room, not out of the app
+  useEffect(() => {
+    const back = () => { setFeedback(null); setCurrentScreen(s => (isMain(s) || s === 'journey_report' ? 'dashboard' : s === 'carers' ? 'create_baby' : 'welcome')); };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+  useEffect(() => {
+    const home = currentScreen === 'dashboard' || currentScreen === 'welcome';
+    if (!home && !history.state?.away) history.pushState({ away: true }, '');
+    else if (home && history.state?.away) history.replaceState(null, '');
+  }, [currentScreen]);
+
+  const handlePictureNote = (k: Keepsake & { day: number }, text: string) =>
+    setJournalEntries(prev => withPictureNote(prev, k, text, dayLogs, new Date(settings.simulatedTimeMs).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })));
 
   // Switch Active Caregiver in Two-Parent Mode
   const handleSwitchActiveParent = (parentId: string) => {
@@ -545,6 +606,9 @@ export default function App() {
     setMoment(null);
     setNewPicture(null);
     picturesSeen.current = new Set(collected(keepsakes(restored.baby!, restored.dayLogs, restored.milestones)).map(k => k.id));
+    chapterSeen.current = chapterIndex(getDevelopmentalAgeDays(restored.baby!));
+    setNewChapter(null);
+    setHolding(null);
     setActiveActionModal(null);
     setNightAlert(null);
     setCurrentScreen('dashboard');
@@ -573,6 +637,9 @@ export default function App() {
     setNewPicture(null);
     setFeedback(null);
     picturesSeen.current = new Set();
+    chapterSeen.current = 0;
+    setNewChapter(null);
+    setHolding(null);
     setUserProfile(null);
     setBaby(null);
     setBabyState(null);
@@ -594,11 +661,12 @@ export default function App() {
   const careDay = baby ? getCareDayNumber(baby, settings) : 0;
   const journeyComplete = baby ? isJourneyComplete(baby) : false;
 
-  const isMainScreen = ['dashboard', 'needs_status', 'parent_status', 'event_history', 'journal', 'settings'].includes(currentScreen);
+  const isMainScreen = isMain(currentScreen);
 
   // Keep the draft fields mounted until onboarding ends, but only render the
   // active step into the visible/focusable layout. Persistence still starts at Meet.
   const isOnboardingFlow = !baby && ['welcome', 'create_baby', 'carers'].includes(currentScreen);
+  const shownPicture = newPicture && baby ? collected(keepsakes(baby, dayLogs, milestones)).find(k => k.id === newPicture.id) : undefined;
   const introPanel = 'flex min-h-0 flex-1 flex-col';
 
   return (
@@ -657,6 +725,7 @@ export default function App() {
             recentEvents={events}
             dayLogs={dayLogs}
             milestones={milestones}
+            covered={covered}
             lastCareAt={actionRecords.reduce((t, a) => (a.source === 'autopilot' ? t : Math.max(t, a.timestamp)), 0)}
             moment={moment}
             result={feedback}
@@ -711,6 +780,7 @@ export default function App() {
             dayLogs={dayLogs}
             simulatedTimeMs={settings.simulatedTimeMs}
             onAddJournalEntry={(entry) => setJournalEntries(prev => [entry, ...prev])}
+            onPictureNote={handlePictureNote}
           />
         )}
 
@@ -724,6 +794,7 @@ export default function App() {
             events={events}
             dayLogs={dayLogs}
             milestones={milestones}
+            journalEntries={journalEntries}
             onKeepGoing={() => setCurrentScreen('dashboard')}
             onStartAgain={handleResetSimulation}
           />
@@ -775,10 +846,23 @@ export default function App() {
         />
       )}
 
-      {newPicture && baby && (
+      {arriving && baby && <Arrival baby={baby} parent={parents[0]?.name ?? ''} units={settings.unitSystem} onDone={() => setArriving(false)} />}
+      {holding && baby && babyState && (
+        <HoldScene
+          baby={baby} babyState={babyState} simTime={settings.simulatedTimeMs} result={holding.result}
+          carer={Math.max(0, parents.findIndex(p => p.id === userProfile?.activeParentId))}
+          onSettled={holdCounts} onPutDown={() => endHold(false)} onCot={() => endHold(true)}
+        />
+      )}
+      {newChapter !== null && baby && <ChapterCard baby={baby} index={newChapter} onClose={() => setNewChapter(null)} />}
+
+      {newPicture && baby && shownPicture && (
         <KeepsakeDialog
+          key={newPicture.id}
           baby={baby}
-          keepsake={keepsakes(baby, dayLogs, milestones).find(k => k.id === newPicture.id)}
+          keepsake={shownPicture}
+          note={pictureNote(journalEntries, shownPicture.id)}
+          onNote={text => handlePictureNote(shownPicture, text)}
           heading="A new picture for the wall"
           others={newPicture.others}
           onClose={() => setNewPicture(null)}
@@ -786,7 +870,7 @@ export default function App() {
       )}
 
       {/* Night alert overlay (M7) */}
-      {nightAlert && !activeActionModal && !moment && !newPicture && baby && babyState && !babyState.isSleeping && (
+      {nightAlert && !activeActionModal && !moment && !newPicture && !holding && !arriving && newChapter === null && baby && babyState && !babyState.isSleeping && (
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}

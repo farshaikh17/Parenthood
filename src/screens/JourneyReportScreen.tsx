@@ -4,10 +4,11 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Baby, BabyState, CareActionRecord, DayLog, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
+import { Baby, BabyState, CareActionRecord, DayLog, JournalEntry, Milestone, Parent, SimulationEvent, UserProfile } from '../types';
 import { buildJourneyReport } from '../simulation/report';
 import { buildFactualStory } from '../simulation/story';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
+import { MemoryFilm } from '../components/MemoryFilm';
 import { Section, page, primaryButton } from '../components/ui';
 import { KeepsakeArt } from '../scene/KeepsakeArt';
 import { appearanceOf } from '../scene/appearance';
@@ -22,6 +23,7 @@ interface Props {
   events: SimulationEvent[];
   dayLogs: DayLog[];
   milestones: Milestone[];
+  journalEntries: JournalEntry[];
   onKeepGoing: () => void;
   onStartAgain: () => void;
 }
@@ -30,13 +32,14 @@ interface Props {
  * M10 — "Six months together". Everything on this screen comes from the journey report,
  * which is computed only from local records. No grades, no verdicts.
  */
-export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones, onKeepGoing, onStartAgain }) => {
+export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones, journalEntries, onKeepGoing, onStartAgain }) => {
   const report = useMemo(
     () => buildJourneyReport(baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones),
     [baby, babyState, parents, userProfile, actionRecords, events, dayLogs, milestones]
   );
   const factualStory = useMemo(() => buildFactualStory(report), [report]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [film, setFilm] = useState(false);
 
   const pictures = collected(keepsakes(baby, dayLogs, milestones));
 
@@ -45,6 +48,8 @@ export const JourneyReportScreen: React.FC<Props> = ({ baby, babyState, parents,
       <button type="button" onClick={onKeepGoing} className="min-h-11 flex items-center gap-2 text-base text-stone-300 hover:text-stone-50"><ArrowLeft className="w-5 h-5" />Back to {baby.name}</button>
       <h1 className="mt-3 text-4xl font-bold leading-tight">Six months together</h1>
       <p className="mt-1 text-lg text-stone-300">You and {baby.name}, over {report.careDays} {report.careDays === 1 ? 'day' : 'days'} of care.</p>
+      <button type="button" onClick={() => setFilm(true)} className={`${primaryButton} mt-5 flex items-center justify-center gap-2.5`}><Play className="w-6 h-6 shrink-0" />Watch {baby.name}'s film</button>
+      {film && <MemoryFilm baby={baby} dayLogs={dayLogs} milestones={milestones} journalEntries={journalEntries} onClose={() => setFilm(false)} />}
       <h2 className="sr-only">Your journey</h2>
 
       {pictures.length > 0 && (

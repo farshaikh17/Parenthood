@@ -155,6 +155,53 @@ button, [role="button"] { touch-action: manipulation; }
 .room-steam { animation: steam 2.6s ease-in-out infinite; }
 .room-hang { animation: hang 1s ease-out both; }
 
+/* The player's side of the room */
+.baby-gaze { transform: translate(var(--gaze-x, 0), var(--gaze-y, 0)); transition: transform .22s ease-out; }
+.baby-gaze--slow { transition-duration: .9s; }
+.room-spot { pointer-events: auto; cursor: pointer; outline: none; }
+.room-spot > * { fill: transparent; }
+.room-spot:focus-visible > * { stroke: var(--color-lamp); stroke-width: 4px; vector-effect: non-scaling-stroke; }
+@keyframes turn-to { 25%, 70% { transform: rotate(15deg) translateX(5px); } }
+@keyframes nuzzle { 30%, 65% { transform: rotate(6deg) translateY(2px); } }
+@keyframes press { 30%, 65% { transform: scale(1.03, .975); } }
+@keyframes kick-out { 15%, 45%, 75% { transform: rotate(-24deg); } 30%, 60% { transform: rotate(6deg); } }
+@keyframes wriggle { 15%, 45%, 75% { transform: rotate(-4deg) translateY(-4px); } 30%, 60% { transform: rotate(4deg); } }
+@keyframes finger { 0% { transform: translate(70px, 110px); opacity: 0; } 18%, 78% { transform: none; opacity: 1; } 100% { transform: translate(70px, 110px); opacity: 0; } }
+@keyframes finger-stroke { 0% { transform: translate(70px, 110px); opacity: 0; } 18%, 50%, 82% { transform: none; opacity: 1; } 34%, 66% { transform: translate(-9px, 9px); } 100% { transform: translate(70px, 110px); opacity: 0; } }
+@keyframes grip { 0%, 20% { opacity: 0; } 30%, 76% { opacity: 1; } 84%, 100% { opacity: 0; } }
+.touch-turn { animation: turn-to 1.9s ease-in-out both; }
+.touch-nuzzle { animation: nuzzle 1.9s ease-in-out both; }
+.touch-press { animation: press 1.9s ease-in-out both; }
+.touch-kick { animation: kick-out 1.3s .3s ease-in-out both; }
+.touch-wriggle { animation: wriggle 1.3s .3s ease-in-out both; }
+.touch-finger { animation: finger 1.9s ease-in-out both; }
+.touch-finger--stroke { animation-name: finger-stroke; }
+.touch-grip { animation: grip 1.9s both; }
+.room-sway { transform: rotate(calc(var(--sway, 0) * 5deg)) translateX(calc(var(--sway, 0) * 14px)); transition: transform .12s linear; }
+@keyframes drift { 50% { transform: translateX(7px); } }
+@keyframes rainfall { to { transform: translate(-22px, 66px); } }
+@keyframes tail { 50% { transform: rotate(9deg); } }
+@keyframes slow-blink { 0%, 88%, 100% { transform: scaleY(1); } 93%, 96% { transform: scaleY(.06); } }
+@keyframes turn-round { to { transform: rotateY(360deg); } }
+@keyframes note { from { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
+.room-cloud { animation: drift 14s ease-in-out infinite; }
+.room-rain { animation: rainfall .5s linear infinite; }
+.room-tail { animation: tail 4s ease-in-out infinite; }
+.room-cat-eyes { animation: slow-blink 7s linear infinite; }
+.room-cat--looking .room-cat-eyes { animation-duration: 2s; }
+.room-turn { animation: turn-round 3s linear infinite; }
+.room-note { animation: note 2.4s ease-out infinite; }
+
+@keyframes monitor { 50% { transform: scaleY(.35); } }
+.monitor-bar { animation: monitor .7s ease-in-out infinite; transform-origin: 50% 100%; }
+
+/* Story moments: arrival, chapters, the film */
+@keyframes story-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes slow-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
+.story-in { animation: story-in .9s ease-out both; }
+.film-picture { animation: story-in .9s ease-out both, slow-zoom 7s linear both; }
+.dawn { transition: opacity 1.8s ease; }
+
 /* Care things stand on a wooden shelf */
 .care-shelf { border-bottom: 9px solid #a97247; border-radius: 0 0 3px 3px; box-shadow: 0 6px 0 -1px #7d5233; }
 .care-thing > svg { transition: transform .18s ease-out; transform-origin: 50% 100%; }

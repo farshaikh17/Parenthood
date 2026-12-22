@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { BabyAppearance, BabyMood, DevelopmentalStage } from '../types';
 import { BabyFigure, TummyFigure } from './BabyFigure';
 import { SKIN_TONES } from './appearance';
 import { Cues } from './cues';
 import { KeepsakeArt } from './KeepsakeArt';
+import { Touch } from './touch';
+import { Weather } from './outside';
 
 export type CareMoment = 'feed' | 'nurse' | 'feed_solids' | 'burp' | 'change_diaper' | 'cuddle' | 'put_to_sleep' | 'observe' | 'parent_break' | 'tummy_time' | 'bathe';
 
@@ -33,20 +35,38 @@ interface NurseryProps {
   pictures?: string[];
   carer?: number;
   className?: string;
+  touch?: Touch | null;
+  /** Overrides the lamp; by default it comes on at dusk. */
+  lampOn?: boolean | null;
+  weather?: Weather;
+  cat?: boolean;
+  /** The cat has just been noticed. */
+  catLooking?: boolean;
+  musicBox?: boolean;
+  /** Rocked by the player instead of by itself. Reads --sway from the element around it. */
+  handRocked?: boolean;
+  /** For tall, full-screen views: the baby sits in the middle, not at the bottom. */
+  centred?: boolean;
 }
 
-const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', rib: '#3e70ac' }];
+/** The lamp comes on by itself in the evening. */
+export const lampByDefault = (hour: number) => ['night', 'dusk'].includes(lightAt(hour));
+export const isAsleep = (mood: BabyMood) => mood === 'sleeping_deep' || mood === 'sleeping_light';
+/** Where the baby lies when nobody is holding them, in the room's own units. */
+export const babyPlace = (inCot: boolean) => (inCot ? { x: 200, y: 290, scale: 0.95 } : { x: 200, y: 296, scale: 1.14 });
+
+export const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', rib: '#3e70ac' }];
 
 /**
  * The baby's room. Draws past its own frame on every side, so it fills any shape of
  * container without stretching or cropping the baby.
  */
-export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className }) => {
+export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, handRocked = false, centred = false }) => {
   const id = React.useId().replace(/:/g, '');
   const light = lightAt(hour), c = LIGHTS[light];
   const dark = light === 'night';
-  const lamp = dark || light === 'dusk';
-  const asleep = mood === 'sleeping_deep' || mood === 'sleeping_light';
+  const lamp = lampOn ?? lampByDefault(hour);
+  const asleep = isAsleep(mood);
   const inCot = (asleep && moment !== 'cuddle' && moment !== 'bathe') || moment === 'put_to_sleep' || moment === 'parent_break';
   const held = moment === 'cuddle' || moment === 'nurse' || moment === 'burp' || moment === 'feed';
   const jumper = JUMPERS[carer] ?? JUMPERS[0], skin = SKIN_TONES[look.skin];
@@ -55,12 +75,31 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
   const arc = dark ? ((hour + 24 - 21) % 24) / 8 : (hour - 5) / 16;
   const orb = { x: 62 + arc * 76, y: 92 - Math.sin(Math.PI * arc) * 36 };
 
+  // The baby's eyes follow the pointer. Written straight to the element, so nothing re-renders.
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const look = (e: PointerEvent) => {
+      const el = svg.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect(), dx = e.clientX - (box.left + box.width / 2), dy = e.clientY - (box.top + box.height * 0.56);
+      const far = Math.max(1, Math.hypot(dx, dy)), reach = Math.min(1, far / 140);
+      el.style.setProperty('--gaze-x', `${((dx / far) * reach * 4).toFixed(2)}px`);
+      el.style.setProperty('--gaze-y', `${((dy / far) * reach * 3.2).toFixed(2)}px`);
+    };
+    window.addEventListener('pointermove', look, { passive: true });
+    window.addEventListener('pointerdown', look, { passive: true });
+    return () => { window.removeEventListener('pointermove', look); window.removeEventListener('pointerdown', look); };
+  }, []);
+  const place = babyPlace(inCot);
+  const grey = weather !== 'clear';
+
   return (
-    <svg className={className} viewBox="0 0 400 430" preserveAspectRatio="xMidYMax meet" style={{ overflow: 'visible' }} aria-hidden="true">
+    <svg ref={svg} className={className} viewBox="0 0 400 430" preserveAspectRatio={centred ? 'xMidYMid meet' : 'xMidYMax meet'} style={{ overflow: 'visible' }} aria-hidden="true">
       <defs>
         <linearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.sky[0]} /><stop offset="1" stopColor={c.sky[1]} /></linearGradient>
         <radialGradient id={`${id}lamp`}><stop offset="0" stopColor="#ffd98a" stopOpacity=".75" /><stop offset=".45" stopColor="#ffc163" stopOpacity=".25" /><stop offset="1" stopColor="#ffc163" stopOpacity="0" /></radialGradient>
         <clipPath id={`${id}win`}><rect x="50" y="34" width="100" height="112" rx="50" /></clipPath>
+        <pattern id={`${id}rain`} width="22" height="33" patternUnits="userSpaceOnUse"><path d="M8,2 l-4,12 M19,17 l-4,12" stroke={dark ? '#a9b6ee' : '#ffffff'} strokeWidth="1.7" strokeLinecap="round" opacity=".7" /></pattern>
         <pattern id={`${id}wall`} width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill={c.wall} /><circle cx="11" cy="11" r="2.6" fill={c.stripe} /><circle cx="33" cy="33" r="2.6" fill={c.stripe} /></pattern>
       </defs>
 
@@ -73,9 +112,20 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
       <rect x="43" y="27" width="114" height="126" rx="57" fill={c.frame} />
       <g clipPath={`url(#${id}win)`}>
         <rect x="50" y="34" width="100" height="112" fill={`url(#${id}sky)`} />
-        {dark && <g fill="#fff3c4">{[[66, 62, 1.6], [84, 48, 1.2], [118, 54, 1.7], [134, 78, 1.2], [72, 96, 1.3], [104, 84, 1.1], [126, 104, 1.5]].map(([x, y, r], i) => <circle key={i} className={i % 2 ? 'room-twinkle' : 'room-twinkle baby-late'} cx={x} cy={y} r={r} />)}</g>}
+        {dark && !grey && <g fill="#fff3c4">{[[66, 62, 1.6], [84, 48, 1.2], [118, 54, 1.7], [134, 78, 1.2], [72, 96, 1.3], [104, 84, 1.1], [126, 104, 1.5]].map(([x, y, r], i) => <circle key={i} className={i % 2 ? 'room-twinkle' : 'room-twinkle baby-late'} cx={x} cy={y} r={r} />)}</g>}
         {dark ? <path transform={`translate(${orb.x} ${orb.y}) rotate(-35)`} d="M3,-12 A12.4,12.4 0 1 0 3,12 A15,15 0 0 1 3,-12Z" fill="#ffeeb8" /> : <circle cx={orb.x} cy={orb.y} r="13" fill={light === 'day' ? '#fff0a8' : '#ffd37a'} />}
+        {grey && <rect x="50" y="34" width="100" height="112" fill={dark ? '#20234d' : '#8fa3b8'} opacity=".5" />}
+        {grey && <g fill={dark ? '#4a4d84' : '#f1f4f7'} opacity=".9"><path className="room-cloud" d="M52,72 a10,10 0 0 1 14,-10 a14,14 0 0 1 26,2 a9,9 0 0 1 6,16 H56 a8,8 0 0 1 -4,-8Z" /><path className="room-cloud baby-late" d="M104,58 a8,8 0 0 1 11,-8 a11,11 0 0 1 20,2 a7,7 0 0 1 5,12 H108 a6,6 0 0 1 -4,-6Z" /></g>}
         <path d="M40,134 Q70,108 100,128 Q130,110 160,132 V160 H40Z" fill={dark ? '#1c1e4c' : light === 'day' ? '#79b98b' : '#6b5c93'} />
+        {weather === 'rain' && <rect className="room-rain" x="40" y="-60" width="150" height="230" fill={`url(#${id}rain)`} />}
+        {cat && (
+          <g transform="translate(-18 0)" className={catLooking ? 'room-cat room-cat--looking' : 'room-cat'}>
+            <path d="M74,150 Q66,112 82,104 L80,91 L89,98 Q94,96 99,98 L108,91 L106,104 Q122,112 114,150Z" fill={dark ? '#0f1030' : '#4b3a4f'} />
+            <path className="room-tail" d="M112,146 Q134,142 128,120" stroke={dark ? '#0f1030' : '#4b3a4f'} strokeWidth="7" strokeLinecap="round" fill="none" style={{ transformOrigin: '112px 146px' }} />
+            <g className="room-cat-eyes" fill="#ffd970" style={{ transformOrigin: '94px 109px' }}><ellipse cx="88" cy="109" rx="3.6" ry="4.2" /><ellipse cx="100" cy="109" rx="3.6" ry="4.2" /></g>
+            <g fill="#1a1230"><ellipse cx="88" cy="109" rx="1.1" ry="3.4" /><ellipse cx="100" cy="109" rx="1.1" ry="3.4" /></g>
+          </g>
+        )}
       </g>
       <path d="M100,34 V146 M50,92 H150" stroke={c.frame} strokeWidth="5" />
       <path d="M34,20 Q62,70 36,158 H22 V20Z M166,20 Q138,70 164,158 H178 V20Z" fill={c.curtain} />
@@ -101,6 +151,17 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
       <path d="M352,216 V152" stroke={c.frame} strokeWidth="5" /><ellipse cx="352" cy="218" rx="19" ry="5" fill={c.frame} />
       <path d="M334,118 H370 L382,154 H322Z" fill={lamp ? '#ffd27a' : '#f4e3c0'} />
       {lamp && <circle cx="352" cy="146" r="170" fill={`url(#${id}lamp)`} />}
+
+      {/* Music box on its own little shelf: a star turns on top while it plays */}
+      <g transform="translate(-34 -58)">
+        <rect x="246" y="216" width="82" height="7" rx="2" fill={c.frame} /><path d="M258,223 v9 M316,223 v9" stroke={c.frame} strokeWidth="5" strokeLinecap="round" />
+        <path d="M258,216 v-26 q0,-5 5,-5 h42 q5,0 5,5 v26Z" fill="#c98a5a" /><path d="M258,200 h52" stroke="#a97247" strokeWidth="3" />
+        <rect x="277" y="178" width="14" height="8" rx="2" fill="#f7c255" />
+        <g className={musicBox ? 'room-turn' : undefined} style={{ transformOrigin: '284px 166px' }}><path d="M284,153 l4,8 9,1 -6,6 2,9 -9,-4 -9,4 2,-9 -6,-6 9,-1Z" fill="#ffe08a" /></g>
+        <path d="M310,204 h9 v-7" stroke="#f7c255" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {musicBox && <g fill={dark ? '#ffe08a' : '#fffaf0'}><path className="room-note" d="M256,164 v-16 l10,-3 v14 a4,3.4 0 1 1 -2.6,-3 v-7 l-4.8,1.5 v12 a4,3.4 0 1 1 -2.6,1.5Z" /><path className="room-note baby-late" d="M306,158 v-15 a4,3.4 0 1 0 2.6,-1 v-6 q6,2 5,8 q5,-9 -7.6,-15 v29Z" /></g>}
+      </g>
+      {dark && !lamp && <rect x="-1200" y="-900" width="2800" height="2200" fill="#120d28" opacity=".5" />}
 
       {/* Rug, and the cot when it's time to sleep. The cot stays bare. */}
       <ellipse cx="200" cy="322" rx="176" ry="92" fill={c.rug2} />
@@ -131,11 +192,11 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
         </g>
       )}
 
-      <g className={held ? 'room-rock' : moment === 'observe' ? 'room-lean-in' : undefined} style={{ transformOrigin: held ? '200px 520px' : '200px 260px' }}>
-        <g transform={held ? 'translate(200 232) rotate(-7) scale(1.75)' : `translate(200 ${inCot ? 290 : moment === 'tummy_time' ? 316 : 296}) scale(${inCot ? 0.95 : moment === 'tummy_time' ? 1.02 : 1.14})`}>
+      <g className={held ? (handRocked ? 'room-sway' : 'room-rock') : moment === 'observe' ? 'room-lean-in' : undefined} style={{ transformOrigin: held ? '200px 520px' : '200px 260px' }}>
+        <g transform={held ? 'translate(200 232) rotate(-7) scale(1.75)' : moment === 'tummy_time' ? 'translate(200 316) scale(1.02)' : `translate(${place.x} ${place.y}) scale(${place.scale})`}>
           {moment === 'tummy_time'
             ? <TummyFigure look={look} stage={stage} />
-            : <BabyFigure look={look} mood={inCot && !asleep ? 'drowsy' : mood} stage={stage} cues={cues} feeding={eating} bundled={held} />}
+            : <BabyFigure look={look} mood={inCot && !asleep ? 'drowsy' : mood} stage={stage} cues={cues} feeding={eating} bundled={held} touch={moment ? null : touch} />}
         </g>
         {held && (
           <g fill="none" strokeLinecap="round">
