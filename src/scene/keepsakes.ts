@@ -31,6 +31,7 @@ export function keepsakes(baby: Baby, logs: DayLog[], milestones: Milestone[]): 
     { id: 'first_sleep', title: 'First sleep', caption: `${n} drifted off, and you stood there watching.`, day: firstDay(d => d.sleepMinutes >= 5) },
     { id: 'first_night', title: 'First night waking', caption: 'Up in the dark together.', day: firstDay(d => d.nightWakings > 0) },
     { id: 'one_week', title: 'One week together', caption: 'Seven days. You both made it.', day: lastDay >= 7 ? 7 : null },
+    { id: 'first_outing', title: 'First time out', caption: 'It took fifty minutes to leave the house and ten to walk round the block.', day: baby.life?.firstOutingDay ?? null },
     ...milestones.map(m => ({
       id: m.id, title: m.title, caption: m.description, note: MILESTONE_NOTES[m.id] || m.educationalInsight || undefined,
       day: m.unlocked ? Math.max(0, Math.floor(((m.unlockedAtTimestamp ?? baby.birthTimestamp) - baby.birthTimestamp) / DAY)) : null,

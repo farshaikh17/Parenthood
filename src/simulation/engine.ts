@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { tasteFood } from '../content/foods';
+import { lifeOf } from './life';
 import { wasActuallyResolved } from './eventOutcomes';
 import { 
   Baby, 
@@ -69,7 +71,9 @@ export function isNighttimeHour(hour: number, settings: SimulationSettings): boo
 export function getDevelopmentalStage(ageDays: number): DevelopmentalStage {
   if (ageDays < 56) return 'newborn'; // 0-8 weeks (0 to 55 days)
   if (ageDays < 119) return 'social_infant'; // 8-17 weeks (56 to 118 days)
-  return 'infant_4_6mo'; // 17-26 weeks (119+ days)
+  if (ageDays < 182) return 'infant_4_6mo'; // 17-26 weeks
+  if (ageDays < 274) return 'sitter'; // 6-9 months
+  return 'mover'; // 9-12 months
 }
 
 /**
@@ -90,8 +94,13 @@ export const STAGE_TUNING: Record<DevelopmentalStage, {
 }> = {
   newborn:       { hungerFullToStarvingMinutes: 150, nightHungerFactor: 0.9, wakeWindowMinutes: 70,  sleepCycleMinutes: 50, nightStretchMinutes: 180, hungerWakeDay: 75, hungerWakeNight: 70 },
   social_infant: { hungerFullToStarvingMinutes: 190, nightHungerFactor: 0.7, wakeWindowMinutes: 100, sleepCycleMinutes: 60, nightStretchMinutes: 300, hungerWakeDay: 80, hungerWakeNight: 85 },
-  infant_4_6mo:  { hungerFullToStarvingMinutes: 230, nightHungerFactor: 0.55, wakeWindowMinutes: 135, sleepCycleMinutes: 60, nightStretchMinutes: 480, hungerWakeDay: 80, hungerWakeNight: 90 }
+  infant_4_6mo:  { hungerFullToStarvingMinutes: 230, nightHungerFactor: 0.55, wakeWindowMinutes: 135, sleepCycleMinutes: 60, nightStretchMinutes: 480, hungerWakeDay: 80, hungerWakeNight: 90 },
+  sitter:        { hungerFullToStarvingMinutes: 260, nightHungerFactor: 0.5, wakeWindowMinutes: 165, sleepCycleMinutes: 65, nightStretchMinutes: 540, hungerWakeDay: 82, hungerWakeNight: 92 },
+  mover:         { hungerFullToStarvingMinutes: 290, nightHungerFactor: 0.45, wakeWindowMinutes: 215, sleepCycleMinutes: 75, nightStretchMinutes: 600, hungerWakeDay: 84, hungerWakeNight: 94 }
 };
+
+/** When this baby walks alone: after the first birthday for some. Every baby gets there before the simulation stops ageing them. */
+export const walkingAge = (seed: number) => 350 + (seed % 42);
 
 export const SOLIDS_MIN_AGE_DAYS = 180; // "around 6 months" (WHO)
 
@@ -108,7 +117,7 @@ export const DIFFICULT_PERIODS = {
   growthSpurtAges: [10, 21, 42, 90],
   growthSpurtDurationDays: 2,
   growthSpurtHungerMultiplier: 1.35,
-  illness: { minAgeDays: 14, dailyChance: 0.03, maxEpisodes: 2, minDays: 2, maxDays: 4 },
+  illness: { minAgeDays: 14, dailyChance: 0.03, maxEpisodes: 4, minDays: 2, maxDays: 4 },
   vaccinationAges: [56, 84, 112],
   postVaccineHours: 24
 };
@@ -197,11 +206,11 @@ export class SimulationEngine {
     
     // Growth is a smooth simulation heuristic (roughly 25 g/day in the first ~3 months, ~17 g/day after; ~0.09 cm/day).
     // Not a growth chart. Real growth is assessed by health professionals.
-    // Uses developmental age so growth follows the compressed journey (~+4.5 kg and ~+16 cm by 6 months, near WHO medians).
+    // Uses developmental age so growth follows the compressed journey (~+4.4 kg and ~+16 cm by 6 months, ~+6 kg and ~+24 cm by a year, near WHO medians).
     const devAge = nextBaby.developmentalAgeDays;
-    const gainedGrams = devAge < 90 ? devAge * 30 : (90 * 30) + ((devAge - 90) * 18);
+    const gainedGrams = devAge < 90 ? devAge * 30 : devAge < 182 ? (90 * 30) + ((devAge - 90) * 18) : (90 * 30) + (92 * 18) + ((devAge - 182) * 9);
     nextBaby.currentWeightGrams = Math.round(baby.birthWeightGrams + gainedGrams);
-    nextBaby.currentLengthCm = parseFloat((baby.birthLengthCm + (devAge * 0.088)).toFixed(1));
+    nextBaby.currentLengthCm = parseFloat((baby.birthLengthCm + (Math.min(devAge, 182) * 0.088) + (Math.max(0, devAge - 182) * 0.045)).toFixed(1));
 
     // Bounded 4-month sleep regression window (days 120 to 134, lasting 2 weeks)
     const isSleepRegression = stage === 'infant_4_6mo' && ageDays >= 120 && ageDays <= 134;
@@ -302,7 +311,7 @@ export class SimulationEngine {
       nextState.sleepiness = Math.min(100, Math.max(0, nextState.sleepiness + (fatigueRate * deltaMinutes)));
 
       // Chance-based 'Rolls Over' event for 4-6 Month Stage
-      if (stage === 'infant_4_6mo' && nextState.awakeMinutesElapsed > 5 && nextState.comfort > 60) {
+      if (stage === 'infant_4_6mo' && !updatedMilestones.find(m => m.id === 'rolls_over')?.unlocked && nextState.awakeMinutesElapsed > 5 && nextState.comfort > 60) {
         const rollChance = 0.008 * deltaMinutes;
         if (Math.random() < rollChance && existingEvents.filter(e => e.type === 'rolls_over' && (simTime - e.timestamp) < 24 * 60 * 60 * 1000).length === 0) {
           newEvents.push({
@@ -513,7 +522,7 @@ export class SimulationEngine {
         title: was === 'sniffles' ? 'Nose is clear again' : 'Tummy settled', description: `${baby.name} seems back to normal.`,
         educationalNote: EVENT_NOTES.illness_end.body, severity: 'info', resolved: true, resolvedAt: simTime
       });
-    } else if (nextState.healthState === 'healthy' && ageDays >= ill.minAgeDays && (nextState.illnessEpisodes || 0) < ill.maxEpisodes) {
+    } else if (nextState.healthState === 'healthy' && ageDays >= ill.minAgeDays && (nextState.illnessEpisodes || 0) < (ageDays < 182 ? 2 : ill.maxEpisodes)) {
       const chance = ill.dailyChance * (settings.difficulty === 'hardcore' ? 1.8 : 1) * chanceScale;
       if (Math.random() < chance) {
         const kind: HealthCondition = Math.random() < 0.6 ? 'sniffles' : 'unsettled_tummy';
@@ -558,6 +567,9 @@ export class SimulationEngine {
         if (m.id === 'tummy_head_lift' && (simTime - nextState.lastTummyTimeTimestamp) > 3 * 24 * 60 * 60 * 1000 && ageDays < 56) conditionMet = false;
         if (m.id === 'longer_night_stretch' && nextState.sleepMinutesElapsed < 240) conditionMet = false;
         if (m.id === 'rolls_over' && !(nextState.awakeMinutesElapsed > 10 || ageDays >= 150)) conditionMet = false;
+        if (m.id === 'first_steps' && ageDays < walkingAge(personality.seed)) conditionMet = false;
+        // These need an awake, contented baby to show you
+        if (['sits_up', 'babbles', 'finds_hidden', 'crawls', 'arms_up', 'pulls_up', 'pincer', 'waves', 'first_word', 'cruises', 'first_steps'].includes(m.id) && (nextState.isSleeping || nextState.comfort < 65)) conditionMet = false;
         if (m.id === 'first_solid_food' && nextState.lastSolidsTimestamp === undefined) conditionMet = false;
 
         if (conditionMet) {
@@ -628,6 +640,7 @@ export class SimulationEngine {
     // Set when the baby didn't need this: no comfort gain and no reward for the caregiver.
     let unneeded = false;
     let feedback = '';
+    let life = baby.life;
     const deltaSummary: any = {};
 
     const isSoothingAction = ['cuddle', 'rock', 'feed', 'feed_solids', 'put_to_sleep', 'burp', 'change_diaper', 'bathe'].includes(actionType);
@@ -684,6 +697,14 @@ export class SimulationEngine {
         if (ageDays < SOLIDS_MIN_AGE_DAYS) {
           feedback = `${baby.name} is not six months old yet. In this simulation solids are not offered before then.`;
           effectiveness = 'ineffective';
+        } else if (actionParams.foodId && state.isSleeping) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `${baby.name} is asleep. Lunch will keep.`;
+        } else if (actionParams.foodId && state.lastSolidsTimestamp !== undefined && simTime - state.lastSolidsTimestamp < 90 * 60_000) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `${baby.name} is still wearing the last one. Leave it a while.`;
         } else {
           const reduction = Math.min(nextState.hunger, 35);
           nextState.hunger = Math.max(0, nextState.hunger - reduction);
@@ -693,8 +714,10 @@ export class SimulationEngine {
           nextState.comfort = Math.min(100, nextState.comfort + 25);
 
           effectiveness = 'excellent';
+          const taste = actionParams.foodId ? tasteFood(baby, actionParams.foodId) : null;
+          if (taste) life = { ...lifeOf(baby), foods: { ...lifeOf(baby).foods, [actionParams.foodId]: taste.tries } };
           const foodName = actionParams.foodType || 'sweet potato puree';
-          feedback = `Offered ${baby.name} small spoonfuls of ${foodName}. Most of it ended up on the bib, some went in.`;
+          feedback = taste ? taste.text : `Offered ${baby.name} small spoonfuls of ${foodName}. Most of it ended up on the bib, some went in.`;
 
           deltaSummary.hunger = -reduction;
           deltaSummary.comfort = +25;
@@ -819,6 +842,44 @@ export class SimulationEngine {
           feedback = `A short, supervised tummy-time session. ${baby.name} worked hard and got tired.`;
           effectiveness = 'excellent';
         }
+        break;
+      }
+
+      case 'play': {
+        const { game = 'faces', rounds = 0, over = false } = actionParams;
+        if (rounds < 1) {
+          unneeded = true;
+          effectiveness = 'ineffective';
+          feedback = `You put it away again. ${baby.name} didn't mind.`;
+          break;
+        }
+        life = { ...lifeOf(baby), games: { ...lifeOf(baby).games, [game]: (lifeOf(baby).games[game] ?? 0) + 1 } };
+        nextState.sleepiness = Math.min(100, nextState.sleepiness + 5 + rounds * 1.5);
+        if (over) {
+          nextState.comfort = Math.max(0, nextState.comfort - 15);
+          nextState.comfortModifier = clampModifier((nextState.comfortModifier ?? 0) - 15);
+          feedback = `That was a bit too much of a good thing. ${baby.name} needs a quiet minute.`;
+          effectiveness = 'moderate';
+        } else {
+          nextState.comfort = Math.min(100, nextState.comfort + 14);
+          feedback = `${baby.name} had enough, and you noticed. That's the whole trick of it.`;
+          effectiveness = 'excellent';
+        }
+        break;
+      }
+
+      case 'outing': {
+        const was = lifeOf(baby), seen: string[] = actionParams.seen ?? [];
+        const fresh = seen.filter(s => !was.seen.includes(s));
+        life = {
+          ...was, outings: was.outings + 1, seen: [...was.seen, ...fresh],
+          firstOutingDay: was.firstOutingDay ?? Math.max(0, Math.floor((simTime - baby.birthTimestamp) / 86400000)),
+        };
+        nextState.sleepiness = Math.min(100, nextState.sleepiness + 12);
+        nextState.comfort = Math.min(100, nextState.comfort + 18);
+        nextParents = nextParents.map(p => (p.id === activeParentId ? { ...p, stressLevel: Math.max(0, p.stressLevel - 12) } : p));
+        feedback = fresh.length ? `Home again. ${baby.name} saw ${fresh.length === 1 ? 'something new' : `${fresh.length} new things`} today.` : `Home again. The air did you both good.`;
+        effectiveness = 'excellent';
         break;
       }
 
@@ -964,7 +1025,7 @@ export class SimulationEngine {
     return {
       nextState,
       nextParents,
-      nextBaby: { ...baby, personality },
+      nextBaby: { ...baby, personality, ...(life && { life }) },
       record,
       feedbackMessage: feedback
     };

@@ -11,6 +11,7 @@ import { EducationalCard } from '../components/EducationalCard';
 import { EDUCATIONAL_TOPICS, HEALTH_NOTE } from '../content/copy';
 import { SOLIDS_MIN_AGE_DAYS } from '../simulation/engine';
 import { getDevelopmentalAgeDays } from '../simulation/clock';
+import { FOODS, verdict } from '../content/foods';
 import { discoveries } from '../simulation/discoveries';
 
 interface NeedsStatusScreenProps {
@@ -34,6 +35,7 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
 }) => {
   const ageDays = getDevelopmentalAgeDays(baby);
   const learned = discoveries(baby, dayLogs);
+  const tried = FOODS.filter(f => verdict(baby, f.id) !== 'new');
   const known = learned.filter(d => d.finding).length;
 
   const needs = [
@@ -71,6 +73,15 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
           ))}
         </dl>
       </section>
+
+      {tried.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold">At the table</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2.5 text-base">
+            {tried.map(f => <li key={f.id} className="flex items-center gap-2"><span aria-hidden="true" className="w-5 h-5 rounded-full" style={{ background: f.colour }} />{f.label}<span className="text-stone-300">{{ loves: 'a favourite', likes: 'won over', unsure: 'still deciding', new: '' }[verdict(baby, f.id)]}</span></li>)}
+          </ul>
+        </section>
+      )}
 
       {/* Minimal, honest health: only mild episodes, described by what you'd notice */}
       {babyState.healthState !== 'healthy' && (babyState.healthUntil || 0) > simulatedTimeMs && (

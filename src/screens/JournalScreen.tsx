@@ -17,7 +17,10 @@ import { collected, keepsakes, type Keepsake } from '../scene/keepsakes';
 import { MemoryFilm } from '../components/MemoryFilm';
 import { saveImage, wallImage } from '../utils/pictureImage';
 import { CHAPTERS, chapterIndex, chapterNumber } from '../simulation/chapters';
-import { isPictureNote, pictureNote } from '../simulation/notes';
+import { ALL_SIGHTS } from '../content/outings';
+import { SightArt } from '../scene/SightArt';
+import { lifeOf } from '../simulation/life';
+import { isLifeNote, isPictureNote, pictureNote } from '../simulation/notes';
 
 interface JournalScreenProps {
   baby: Baby;
@@ -78,6 +81,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
 
   const pictures = keepsakes(baby, dayLogs, milestones);
   const have = collected(pictures);
+  const seen = lifeOf(baby).seen;
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = have.find(k => k.id === openId);
   const [film, setFilm] = useState(false);
@@ -131,6 +135,17 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               </li>
             ))}
           </ul>
+          {seen.length > 0 && (
+            <section className="pt-4">
+              <h3 className="text-lg font-bold">Seen on the way</h3>
+              <p className="text-base text-stone-300">{seen.length} of {ALL_SIGHTS.length}. {seen.length === ALL_SIGHTS.length ? "That's the whole world, more or less." : 'You find the rest by going out.'}</p>
+              <ul className="mt-3 grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2.5">
+                {ALL_SIGHTS.filter(s => seen.includes(s.id)).map(s => (
+                  <li key={s.id} className="rounded-full aspect-square bg-[#a9d4ef] overflow-hidden"><svg viewBox="-75 -140 150 150" className="block w-full h-full p-[14%] overflow-visible" role="img" aria-label={s.label}><SightArt id={s.id} /></svg></li>
+                ))}
+              </ul>
+            </section>
+          )}
           {opened && <KeepsakeDialog baby={baby} keepsake={opened} note={pictureNote(journalEntries, opened.id)} onNote={text => onPictureNote(opened, text)} onClose={() => setOpenId(null)} />}
           {film && <MemoryFilm baby={baby} dayLogs={dayLogs} milestones={milestones} journalEntries={journalEntries} onClose={() => setFilm(false)} />}
         </div>
@@ -149,6 +164,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
             <article key={entry.id} className="space-y-1.5 text-base leading-relaxed">
               <h3 className="text-lg font-bold">{entry.title.replace(' • ', ', ')}</h3>
               <p className="text-stone-300">{isPictureNote(entry) ? `On the back of the picture, day ${entry.dayNumber + 1}` : entry.simDateString}</p>
+              {isLifeNote(entry) && <p className="text-stone-200">{entry.summary}.</p>}
               {entry.parentNotes && <p className="whitespace-pre-wrap [overflow-wrap:anywhere] font-story text-lg">{entry.parentNotes}</p>}
               {entry.reflection && <p className="text-stone-200">{entry.reflection}</p>}
               {entry.educationalInsight && <p className="text-stone-300">{entry.educationalInsight}</p>}

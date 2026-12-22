@@ -1,0 +1,39 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React from 'react';
+import type { Vignette } from '../content/moments';
+import { SightArt, ToyArt } from './SightArt';
+
+const INK = '#3a2436', PAPER = '#fffdf6';
+const Mug = ({ x, c }: { x: number; c: string }) => <g transform={`translate(${x} 0)`}><path d="M-19,-38 h38 v24 q0,14 -14,14 h-10 q-14,0 -14,-14Z" fill={c} /><path d="M19,-32 q13,0 11,11 q-2,9 -13,7" stroke={c} strokeWidth="5" fill="none" /><path className="room-steam" d="M-7,-46 q-5,-7 0,-14 M7,-46 q-5,-7 0,-14" stroke={PAPER} strokeWidth="3.5" fill="none" strokeLinecap="round" /></g>;
+
+/** Small pictures for life moments. Everything stands on y=0. */
+const ART: Record<Vignette, { bg: string; floor: string; art: (toy?: string) => React.ReactNode }> = {
+  phone: { bg: '#4a4688', floor: '#3b3674', art: () => <><circle cx="0" cy="-60" r="78" fill="#ffd98a" opacity=".18" /><g transform="rotate(-7)"><rect x="-32" y="-122" width="64" height="118" rx="11" fill={INK} /><rect x="-26" y="-113" width="52" height="100" rx="4" fill="#cdebfb" /><rect x="-20" y="-105" width="34" height="15" rx="7" fill={PAPER} /><rect x="-12" y="-84" width="32" height="15" rx="7" fill="#f7c255" /><rect x="-20" y="-63" width="28" height="15" rx="7" fill={PAPER} /><rect x="-20" y="-42" width="37" height="15" rx="7" fill={PAPER} /></g></> },
+  door: { bg: '#e7a88f', floor: '#b9795d', art: () => <><rect x="-44" y="-134" width="88" height="134" rx="5" fill="#fff1e2" /><rect x="-36" y="-126" width="72" height="126" fill="#4a7fbd" /><rect x="-27" y="-116" width="54" height="38" rx="3" fill="#ffd27a" /><path d="M-14,-78 v-14 a9,9 0 0 1 18,0 v14Z" fill="#b9795d" /><circle cx="-5" cy="-103" r="8" fill="#8b5a3c" /><rect x="-27" y="-64" width="54" height="50" rx="3" fill="#3e70ac" /><circle cx="26" cy="-70" r="4.5" fill="#f7c255" /></> },
+  mugs: { bg: '#7ab5a6', floor: '#c98a5a', art: () => <><Mug x={-34} c="#ee8fa5" /><Mug x={30} c="#f7c255" /></> },
+  toy: { bg: '#f0b46a', floor: '#d3904a', art: toy => toy ? <g transform="translate(0 -52) scale(1.3)"><ToyArt kind={toy} /></g> : <><rect x="-52" y="-66" width="104" height="66" rx="4" fill="#c98a5a" /><path d="M-52,-66 L-70,-90 H-12 L0,-66Z M52,-66 L70,-90 H12 L0,-66Z" fill="#dba574" /><path d="M-22,-66 q-6,-34 8,-32 q10,4 8,32Z" fill="#cfc5dd" /><rect x="-20" y="-42" width="40" height="24" rx="2" fill={PAPER} /><path d="M-13,-34 h26 M-13,-27 h17" stroke={INK} strokeWidth="2.5" /></> },
+  moon: { bg: '#2b2d66', floor: '#4b3a5f', art: () => <><path d="M54,-142 a22,22 0 1 0 14,36 a18,18 0 0 1 -14,-36Z" fill="#ffeeb8" /><rect x="-80" y="-70" width="160" height="50" rx="14" fill="#8b5a3c" /><rect x="-68" y="-52" width="60" height="26" rx="11" fill={PAPER} /><rect x="8" y="-52" width="60" height="26" rx="11" fill={PAPER} /><circle cx="-38" cy="-48" r="15" fill="#d79c68" /><path d="M-53,-52 a15,15 0 0 1 30,0Z" fill={INK} /><circle cx="38" cy="-48" r="15" fill="#a56a41" /><path d="M23,-52 a15,15 0 0 1 30,0Z" fill="#5d3a26" /><path d="M-44,-46 h5 M-36,-46 h5" stroke={INK} strokeWidth="2" /><circle cx="34" cy="-46" r="2" fill={INK} /><circle cx="43" cy="-46" r="2" fill={INK} /><path d="M-84,-34 Q0,-46 84,-34 V0 H-84Z" fill="#d9634b" /></> },
+  bag: { bg: '#9fcbf2', floor: '#d3a06f', art: () => <><rect x="-76" y="-118" width="152" height="14" rx="5" fill="#8b5a3c" /><path d="M0,-104 v14" stroke={INK} strokeWidth="5" /><path d="M-18,-88 q18,-20 36,0" stroke="#59509a" strokeWidth="6" fill="none" /><rect x="-30" y="-88" width="60" height="62" rx="16" fill="#7a6cae" /><rect x="-20" y="-60" width="40" height="26" rx="7" fill="#59509a" /><g transform="translate(54 -134) scale(.8)"><circle r="12" fill="#f7c255" /><path d="M5,0 a5,5 0 1 1 -5,-5" stroke="#b9795d" strokeWidth="3" fill="none" /><path d="M-22,12 h34 q6,-2 4,-12" stroke="#84c597" strokeWidth="7" fill="none" strokeLinecap="round" /></g></> },
+  sofa: { bg: '#c08fb8', floor: '#80566a', art: () => <><rect x="-82" y="-84" width="164" height="70" rx="18" fill="#3f8a7a" /><rect x="-74" y="-44" width="148" height="34" rx="9" fill="#57a592" /><rect x="-94" y="-58" width="28" height="50" rx="13" fill="#337364" /><rect x="66" y="-58" width="28" height="50" rx="13" fill="#337364" /><path d="M-76,-8 v8 M76,-8 v8" stroke="#8b5a3c" strokeWidth="8" /><rect x="-46" y="-68" width="34" height="30" rx="6" fill="#f7c255" transform="rotate(-9 -29 -53)" /></> },
+  photo: { bg: '#8fbcd8', floor: '#6a9cbd', art: () => <g transform="translate(0 -66) rotate(-6)"><rect x="-48" y="-56" width="96" height="112" rx="3" fill={PAPER} /><rect x="-40" y="-48" width="80" height="76" fill="#f0b46a" /><circle cx="-10" cy="-14" r="19" fill="#d79c68" /><path d="M-30,-18 a20,20 0 0 1 40,0 q-20,-12 -40,0Z" fill={INK} /><path d="M-38,28 q28,-36 56,0Z" fill="#d9634b" /><circle cx="14" cy="6" r="11" fill="#e0a877" /><path d="M4,28 q10,-20 24,0Z" fill="#fff6e6" /></g> },
+  bus: { bg: '#a9d4ef', floor: '#8a83a3', art: () => <g transform="translate(0 -4) scale(1.35)"><SightArt id="bus" /></g> },
+  plant: { bg: '#d9c6a5', floor: '#a97a55', art: () => <><path d="M0,-36 Q-6,-80 -40,-74 Q-58,-68 -52,-46 M0,-36 Q4,-96 36,-96 Q58,-88 54,-62 M0,-36 V-112" stroke="#a8895a" strokeWidth="6" fill="none" strokeLinecap="round" /><path d="M-52,-46 q-12,14 -2,24 q10,-10 2,-24Z M54,-62 q-10,12 0,24 q12,-10 0,-24Z" fill="#b99a68" /><path d="M0,-112 q-18,-12 -6,-28 q18,8 6,28Z" fill="#84c597" /><path d="M-26,-40 h52 l-7,40 h-38Z" fill="#d9634b" /><rect x="-30" y="-46" width="60" height="11" rx="4" fill="#c9543d" /></> },
+  desk: { bg: '#b7b0dd', floor: '#8b5a3c', art: () => <><path d="M-46,-82 h92 q5,0 5,5 v59 h-102 v-59 q0,-5 5,-5Z" fill={INK} /><rect x="-43" y="-75" width="86" height="51" fill="#cdebfb" /><path d="M-32,-62 h44 M-32,-52 h58 M-32,-42 h30" stroke="#4a7fbd" strokeWidth="4" strokeLinecap="round" /><path d="M-62,-18 h124 l6,12 q0,6 -6,6 h-124 q-6,0 -6,-6Z" fill="#cfc5dd" /></> },
+  cake: { bg: '#f3a0b3', floor: '#d9798f', art: () => <><ellipse cx="0" cy="-4" rx="66" ry="10" fill={PAPER} /><rect x="-48" y="-58" width="96" height="54" rx="9" fill="#fff1d8" /><path d="M-48,-44 q12,16 24,0 q12,16 24,0 q12,16 24,0 q12,16 24,0 v-8 q0,-9 -9,-9 h-78 q-9,0 -9,9Z" fill="#8d3042" /><rect x="-4" y="-92" width="8" height="32" rx="3" fill="#7db7e8" /><g className="flame" style={{ transformOrigin: '0px -94px' }}><path d="M0,-120 q12,14 0,26 q-12,-12 0,-26Z" fill="#ffd34e" /></g></> },
+  clinic: { bg: '#a5d8d0', floor: '#7fae9f', art: () => <>{[-56, 0, 56].map((x, i) => <g key={x} transform={`translate(${x} 0)`}><rect x="-22" y="-74" width="44" height="34" rx="7" fill={['#f7c255', '#ee8fa5', '#7db7e8'][i]} /><rect x="-22" y="-34" width="44" height="11" rx="5" fill={['#dd9f35', '#d06a84', '#5993c9'][i]} /><path d="M-16,-24 V0 M16,-24 V0" stroke={INK} strokeWidth="4" /></g>)}<rect x="-30" y="-128" width="60" height="34" rx="4" fill={PAPER} /><path d="M-20,-116 h40 M-20,-106 h26" stroke="#7fae9f" strokeWidth="4" strokeLinecap="round" /></> },
+  song: { bg: '#38346f', floor: '#4b3a5f', art: () => <><circle cx="0" cy="-70" r="62" fill="#ffd98a" opacity=".2" /><g fill="#ffe08a"><path className="room-note" d="M-34,-40 v-50 l38,-12 v48 a13,10 0 1 1 -8,-9 v-24 l-22,7 v36 a13,10 0 1 1 -8,-9Z" /></g><path d="M44,-104 l4,9 10,1 -7,7 2,10 -9,-5 -9,5 2,-10 -7,-7 10,-1Z" fill={PAPER} /></> },
+};
+
+export const VignetteArt: React.FC<{ kind: Vignette; toy?: string; close?: boolean; fit?: boolean; className?: string }> = ({ kind, toy, close, fit, className }) => {
+  const v = ART[kind];
+  return (
+    <svg viewBox={close ? '-84 -124 168 136' : '-150 -170 300 200'} preserveAspectRatio={fit ? 'xMidYMid meet' : 'xMidYMid slice'} className={className} aria-hidden="true">
+      <rect x="-600" y="-600" width="1200" height="1200" fill={v.bg} /><rect x="-600" y="-14" width="1200" height="600" fill={v.floor} />
+      {v.art(toy)}
+    </svg>
+  );
+};

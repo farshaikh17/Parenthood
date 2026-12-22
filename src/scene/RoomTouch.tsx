@@ -7,7 +7,7 @@ import React from 'react';
 import { BabyMood, DevelopmentalStage } from '../types';
 import { SKIN_TONES } from './appearance';
 import { BabyAppearance } from '../types';
-import { sizeAt } from './BabyFigure';
+import { poseFor, sizeAt } from './BabyFigure';
 import { babyPlace, isAsleep, JUMPERS } from './Nursery';
 import { Cues } from './cues';
 import { handPosition, Touch, TouchZone, TOUCH_LABELS } from './touch';
@@ -41,10 +41,10 @@ const Spot: React.FC<{ label: string; pressed?: boolean; onPress: () => void; ch
 
 /** Everything in the room that answers when you touch it. Sits exactly on top of the drawing. */
 export const RoomTouch: React.FC<Props> = ({ name, look, mood, stage, cues, touch, carer, pictures, lampOn, musicOn, cat, onTouch, onLamp, onMusic, onCat, onPictures }) => {
-  const asleep = isAsleep(mood), place = babyPlace(asleep), size = place.scale * sizeAt(stage);
+  const asleep = isAsleep(mood), pose = asleep ? 'lie' : poseFor(stage, mood), place = babyPlace(asleep, pose), size = place.scale * sizeAt(stage);
   const hand = handPosition(mood, cues), skin = SKIN_TONES[look.skin], sleeve = JUMPERS[carer] ?? JUMPERS[0];
   // Where the grown-up's fingertip lands for each part
-  const tip: Record<TouchZone, [number, number]> = { cheek: [44, -26], tummy: [6, 34], nappy: [8, 70], hand, foot: [30, 108] };
+  const tip: Record<TouchZone, [number, number]> = { cheek: [44, -26], tummy: [6, 34], nappy: [8, 70], hand, foot: pose === 'sit' ? [50, 92] : [30, 108] };
   return (
     <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 400 430" preserveAspectRatio="xMidYMax meet" style={{ overflow: 'visible' }} role="group" aria-label={`${name}'s room`}>
       <Spot label={lampOn ? 'Turn the lamp off' : 'Turn the lamp on'} onPress={onLamp}><rect x="318" y="112" width="68" height="108" rx="14" /></Spot>
@@ -53,7 +53,7 @@ export const RoomTouch: React.FC<Props> = ({ name, look, mood, stage, cues, touc
       {pictures > 0 && <Spot label={`Pictures on the wall: ${pictures}. Open the book.`} onPress={onPictures}><rect x="204" y="34" width="190" height="56" rx="10" /></Spot>}
       <g transform={`translate(${place.x} ${place.y}) scale(${size})`}>
         <Spot label={TOUCH_LABELS.cheek(name)} onPress={() => onTouch('cheek')}><circle cx="0" cy="-46" r="52" /></Spot>
-        {!asleep && <Spot label={TOUCH_LABELS.foot(name)} onPress={() => onTouch('foot')}><ellipse cx="0" cy="98" rx="50" ry="24" /></Spot>}
+        {!asleep && <Spot label={TOUCH_LABELS.foot(name)} onPress={() => onTouch('foot')}><ellipse cx="0" cy="98" rx={pose === 'sit' ? 66 : 50} ry="24" /></Spot>}
         {!asleep && <Spot label={TOUCH_LABELS.nappy(name)} onPress={() => onTouch('nappy')}><ellipse cx="0" cy="68" rx="32" ry="21" /></Spot>}
         <Spot label={TOUCH_LABELS.tummy(name)} onPress={() => onTouch('tummy')}><ellipse cx="0" cy="24" rx="32" ry="27" /></Spot>
         <Spot label={TOUCH_LABELS.hand(name)} onPress={() => onTouch('hand')}><circle cx={hand[0]} cy={hand[1]} r="23" /></Spot>

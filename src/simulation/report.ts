@@ -10,7 +10,7 @@ import { buildMemorySummary, memoryToSentences } from './memory';
 import { formatDevelopmentalAge } from './clock';
 
 /**
- * JOURNEY REPORT — the data behind the six-month story (M10) and the weekly summaries.
+ * JOURNEY REPORT — the data behind the first-year story (M10) and the weekly summaries.
  * Everything here is computed from records. Scores are reflective tools, not verdicts.
  */
 

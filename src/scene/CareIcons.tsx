@@ -16,9 +16,11 @@ const THINGS: Record<string, React.ReactNode> = {
   observe: <><rect x="8" y="10" width="40" height="42" rx="20" fill="#e8a06a" /><rect x="13" y="15" width="30" height="33" rx="15" fill="#cdebfb" /><path d="M20,38 L33,22 M28,41 L38,28" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" /></>,
   tummy_time: <><rect x="3" y="44" width="50" height="8" rx="4" fill="#ee8fa5" /><circle cx="20" cy="31" r="13" fill="#f7c255" /><path d="M8,28 q12,-8 24,0" stroke="#fff6e6" strokeWidth="4" fill="none" /><rect x="34" y="28" width="16" height="16" rx="3" fill="#7db7e8" /></>,
   bathe: <><path d="M6,28 h44 q0,24 -14,24 h-16 q-14,0 -14,-24Z" fill="#fffaf2" /><g fill="#a9dcf5"><circle cx="15" cy="24" r="6" /><circle cx="25" cy="20" r="8" /><circle cx="37" cy="23" r="7" /><circle cx="33" cy="8" r="3.5" /><circle cx="20" cy="7" r="2.5" /></g></>,
+  play: <><path d="M10,30 h36 l-4,22 h-28Z" fill="#7db7e8" /><path d="M8,30 h40" stroke="#fff6e6" strokeWidth="4" strokeLinecap="round" /><path d="M15,12 h26 l-3,16 h-20Z" fill="#f7c255" /><path d="M13,12 h30" stroke="#fff6e6" strokeWidth="4" strokeLinecap="round" /><circle cx="28" cy="5" r="5" fill="#d9634b" /></>,
+  outing: <><path d="M8,24 h32 q0,18 -16,18 q-16,0 -16,-18Z" fill="#4a7fbd" /><path d="M8,24 a18,18 0 0 1 18,-18 v18Z" fill="#7db7e8" /><path d="M40,24 l9,-13" stroke="#fff6e6" strokeWidth="4" strokeLinecap="round" /><circle cx="15" cy="47" r="5" fill="#fff6e6" /><circle cx="33" cy="47" r="5" fill="#fff6e6" /></>,
   parent_break: <><path d="M10,22 h30 v18 q0,12 -12,12 h-6 q-12,0 -12,-12Z" fill="#ee8fa5" /><path d="M40,27 q11,0 9,9 q-2,8 -11,6" stroke="#ee8fa5" strokeWidth="4.5" fill="none" /><path d="M19,16 q-4,-5 0,-9 M29,16 q-4,-5 0,-9" stroke="#fff6e6" strokeWidth="3" fill="none" strokeLinecap="round" /></>,
 };
 
 export const CareIcon: React.FC<{ kind: string }> = ({ kind }) => (
-  <svg viewBox="0 0 56 52" width="56" height="52" aria-hidden="true">{THINGS[kind]}</svg>
+  <svg viewBox="0 0 56 52" width="56" height="52" className="max-w-full h-auto" aria-hidden="true">{THINGS[kind]}</svg>
 );

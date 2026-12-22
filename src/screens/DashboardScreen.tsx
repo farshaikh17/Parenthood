@@ -18,6 +18,9 @@ import { cueSentences, readCues } from '../scene/cues';
 import { appearanceOf } from '../scene/appearance';
 import { collected, keepsakes } from '../scene/keepsakes';
 import { CareIcon } from '../scene/CareIcons';
+import { VignetteArt } from '../scene/VignetteArt';
+import { lifeOf } from '../simulation/life';
+import type { LifeMoment } from '../content/moments';
 
 interface DashboardScreenProps {
   baby: Baby;
@@ -35,6 +38,9 @@ interface DashboardScreenProps {
   moment: CareMoment | null;
   /** What happened after the last bit of care; shown until it fades. */
   result: { text: string; tone: 'good' | 'neutral' | 'bad' } | null;
+  /** Something in the parents' own life is waiting. */
+  life: LifeMoment | null;
+  onLife: () => void;
   onCare: (actionType: string) => void;
   onSwitchActiveParent: (parentId: string) => void;
   onResolveEvent: (eventId: string) => void;
@@ -58,7 +64,7 @@ const DOING: Record<CareMoment, (n: string) => string> = {
 const SHOWN_BY_THE_ROOM = ['hunger_cue', 'crying_spell', 'night_waking', 'sleep_regression', 'evening_fussiness'];
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
-  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, covered, lastCareAt, moment, result,
+  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, covered, lastCareAt, moment, result, life, onLife,
   onCare, onSwitchActiveParent, onResolveEvent, onNavigate,
 }) => {
   const activeParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0];
@@ -88,8 +94,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   const things: { kind: string; label: string }[] = [
     { kind: 'feed', label: 'Milk' }, { kind: 'burp', label: 'Burp' }, { kind: 'change_diaper', label: 'Nappy' }, { kind: 'cuddle', label: 'Cuddle' }, { kind: 'put_to_sleep', label: 'Cot' },
-    { kind: 'observe', label: 'Look' }, { kind: 'tummy_time', label: 'Tummy' }, { kind: 'bathe', label: 'Bath' }, { kind: 'parent_break', label: 'Break' },
-    ...(ageDays >= SOLIDS_MIN_AGE_DAYS ? [{ kind: 'feed_solids', label: 'Solids' }] : []),
+    { kind: 'bathe', label: 'Bath' },
+    { kind: 'play', label: 'Play' }, { kind: 'outing', label: 'Out' },
+    ...(ageDays >= SOLIDS_MIN_AGE_DAYS ? [{ kind: 'feed_solids', label: 'Food' }] : []),
+    // Once they can sit up, the floor is theirs anyway
+    ...(ageDays < 182 ? [{ kind: 'tummy_time', label: 'Tummy' }] : []),
+    { kind: 'observe', label: 'Look' }, { kind: 'parent_break', label: 'Break' },
   ];
   // What the player is touching, and what the baby makes of it
   const [touch, setTouch] = useState<Touch | null>(null);
@@ -137,7 +147,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     return () => { window.clearTimeout(first); window.clearInterval(id); };
   }, [crying, babyState.mood]);
 
-  const shelves = [things.slice(0, 5), things.slice(5)];
+  const shelves = [things.slice(0, 6), things.slice(6)];
 
   return (
     <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden bg-stone-900 text-stone-100">
@@ -148,7 +158,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <Nursery
           className="absolute inset-0 w-full h-full"
           look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} moment={moment} pictures={pictures}
-          hour={hour} touch={touch} lampOn={lampOn} weather={weather} cat={cat} catLooking={catLooking} musicBox={song !== null}
+          hour={hour} touch={touch} lampOn={lampOn} weather={weather} cat={cat} catLooking={catLooking} musicBox={song !== null} toy={lifeOf(baby).moments.toy}
           carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
         />
         {!moment && (
@@ -196,9 +206,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </p>
         )}
 
+        {life && hasCared && !moment && (
+          <button type="button" onClick={onLife} className="w-full min-h-14 flex items-center gap-3 rounded-2xl overflow-hidden bg-stone-800 hover:bg-stone-700 text-left pr-4">
+            <VignetteArt close kind={life.art} className="w-20 h-14 shrink-0" />
+            <span className="font-story text-lg font-semibold leading-tight">{life.title}</span>
+          </button>
+        )}
+
         <div className="space-y-3.5" role="group" aria-label={`Care for ${baby.name}`}>
           {shelves.map((shelf, i) => (
-            <div key={i} className="care-shelf grid grid-cols-5">
+            <div key={i} className="care-shelf grid grid-cols-6">
               {shelf.map(t => (
                 <button
                   key={t.kind}

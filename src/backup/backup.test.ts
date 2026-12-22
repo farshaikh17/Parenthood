@@ -155,7 +155,7 @@ describe('Parenthood save file', () => {
     let run = { ...initial, processedSimMs: 0, autopilotSummary: null };
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     try {
-      for (let d = 1; d <= 56; d++) {
+      for (let d = 1; d <= 75; d++) {
         const now = start + day * d;
         const tick = runAwayCatchup(run, now);
         const action = SimulationEngine.applyAction('cuddle', tick.baby, tick.babyState, tick.parents, 'parent_1', tick.settings);
@@ -169,9 +169,9 @@ describe('Parenthood save file', () => {
         const { processedSimMs: _elapsed, autopilotSummary: _autopilot, ...snapshot } = run;
         expect(decodeBackup(encodeBackup(snapshot))).toEqual(snapshot);
       }
-      expect(run.baby.developmentalAgeDays).toBeGreaterThanOrEqual(182);
+      expect(run.baby.developmentalAgeDays).toBeGreaterThanOrEqual(365);
       expect(run.actionRecords).toHaveLength(MAX_ACTIONS);
-      expect(run.journalEntries).toHaveLength(56);
+      expect(run.journalEntries).toHaveLength(75);
     } finally {
       random.mockRestore();
     }

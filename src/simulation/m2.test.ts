@@ -23,10 +23,10 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('M2 — compression clock', () => {
-  it('default schedule fits six months into roughly six to eight real weeks', () => {
+  it('default schedule fits a year into roughly ten real weeks', () => {
     const days = estimateRealDays(DEFAULT_COMPRESSION_SCHEDULE);
-    expect(days).toBeGreaterThanOrEqual(40);
-    expect(days).toBeLessThanOrEqual(56);
+    expect(days).toBeGreaterThanOrEqual(65);
+    expect(days).toBeLessThanOrEqual(77);
   });
   it('early weeks are slower than later months', () => {
     expect(rateForAge(3, DEFAULT_COMPRESSION_SCHEDULE)).toBeLessThan(rateForAge(150, DEFAULT_COMPRESSION_SCHEDULE));
@@ -35,15 +35,17 @@ describe('M2 — compression clock', () => {
     // 1 real day at age 6: 0.5 day at 2x reaches 7, remaining 0.5 day at 3x → 8.5
     expect(advanceDevelopmentalAge(6, 86400000, DEFAULT_COMPRESSION_SCHEDULE)).toBeCloseTo(8.5, 5);
   });
-  it('journey completes at ~6 months developmental age', () => {
-    expect(isJourneyComplete(createMockBaby({ developmentalAgeDays: 181 }))).toBe(false);
-    expect(isJourneyComplete(createMockBaby({ developmentalAgeDays: 182 }))).toBe(true);
+  it('journey completes at the first birthday', () => {
+    expect(isJourneyComplete(createMockBaby({ developmentalAgeDays: 364 }))).toBe(false);
+    expect(isJourneyComplete(createMockBaby({ developmentalAgeDays: 365 }))).toBe(true);
   });
   it('formats developmental age in plain language', () => {
     expect(formatDevelopmentalAge(1)).toBe('1 day old');
     expect(formatDevelopmentalAge(21)).toBe('about 3 weeks old');
     expect(formatDevelopmentalAge(120)).toBe('about 4 months old'); // 120 days ≈ 3.9 months — rounds to the nearest month
     expect(formatDevelopmentalAge(182)).toBe('about 6 months old');
+    expect(formatDevelopmentalAge(364)).toBe('about 11 months old');
+    expect(formatDevelopmentalAge(365)).toBe('one year old');
   });
   it('engine advances developmental age using the settings schedule', () => {
     const settings = createMockSettings({ compressionSchedule: DEFAULT_COMPRESSION_SCHEDULE });

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0
+
+### New
+- **The whole first year.** The story now runs to the first birthday, in about ten real weeks. Babies sit up, babble, crawl, pull themselves up, say a word and take their first steps. Each baby walks in their own time, some after the birthday.
+- **Your life too.** Visitors, a lost toy, going back to work, the washing-up. Small moments wait in the room until you want them. What you choose comes up again later.
+- **Play.** Pulling faces, peekaboo, towers and a board book. Stop while it's still fun.
+- **Going out.** Round the block, the park, into town and the sea, in whatever weather is outside. Twenty things to see, collected in the book.
+- **Food.** Ten first foods, and a baby with opinions. Some need several tries.
+- **A birthday,** and a letter made only from what happened to you.
+- **The shelf.** Starting again no longer throws a baby away. Their pictures, film and letter stay on the shelf, and go into backups.
+- Twelve chapters instead of seven, and thirty pictures.
+
+### Changed
+- Babies from earlier versions carry on past six months with everything they had.
+- Delete and start over is still in Settings, separate from starting again.
+
 ## 1.2.0
 
 ### New

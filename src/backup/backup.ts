@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MAX_ACTIONS, MAX_EVENTS, normalizeSimulationTiming, type AppSavedData } from '../simulation/storage';
+import { isShelfBook, MAX_SHELF } from '../simulation/shelf';
+import { MAX_ACTIONS, MAX_EVENTS, normalizeSimulationTiming, upgradeSave, type AppSavedData } from '../simulation/storage';
 
 const MAX_BACKUP_MIB = 8;
 export const MAX_BACKUP_BYTES = MAX_BACKUP_MIB * 1024 * 1024;
@@ -35,6 +36,8 @@ const shape = (required: Record<string, Check>, optional: Record<string, Check> 
     Object.keys(x).every(key => Object.hasOwn(required, key) || (Object.hasOwn(optional, key) && optional[key](x[key])));
 };
 
+const map = (check: Check, max: number): Check => x => record(x) && Object.keys(x).length <= max && Object.entries(x).every(([k, v]) => id(k) && check(v));
+
 const parent = shape({
   id, name: str(), role: oneOf('primary', 'secondary', 'solo'),
   workStatus: oneOf('full_time', 'part_time', 'parental_leave', 'homemaker'),
@@ -57,7 +60,9 @@ const baby = shape({
 }), appearance: shape({
   skin: oneOf('porcelain', 'sand', 'honey', 'chestnut', 'cocoa'), hair: oneOf('fuzz', 'tuft', 'curls', 'fringe'),
   hairColour: oneOf('black', 'brown', 'copper', 'fair'), outfit: oneOf('marigold', 'sky', 'leaf', 'berry'),
-}) });
+}), life: shape({
+  moments: map(str(64), 128), foods: map(num(0, 1e6), 64), seen: array(str(64), 128), outings: num(0, 1e6), games: map(num(0, 1e6), 32),
+}, { lastMomentAt: timestamp, firstOutingDay: day }) });
 const caregiverStats = shape({
   sootheAttempts: num(), sootheSuccesses: num(), avgTimeToComfortMinutes: num(), affinityScore: percent,
 }, { lastSoothedTimestamp: timestamp });
@@ -89,7 +94,7 @@ const source = oneOf('user', 'autopilot', 'system');
 const delta = num(-100, 100);
 const action = shape({
   id, actionType: oneOf('feed', 'feed_solids', 'burp', 'change_diaper', 'rock', 'cuddle', 'put_to_sleep',
-    'tummy_time', 'bathe', 'observe', 'parent_break', 'switch_parent'),
+    'tummy_time', 'bathe', 'observe', 'parent_break', 'switch_parent', 'play', 'outing'),
   timestamp, performedByParentId: id, source, details: str(), effectiveness: oneOf('excellent', 'moderate', 'ineffective'),
   deltaSummary: shape({}, { hunger: delta, comfort: delta, sleepiness: delta, gas: delta, parentStress: delta, parentConfidence: delta }),
 });
@@ -127,7 +132,7 @@ const snapshot = shape({
   userProfile: profile, baby, babyState: state, parents: array(parent, 2), settings,
   actionRecords: array(action, MAX_ACTIONS), events: array(event, MAX_EVENTS),
   journalEntries: array(journal, 8192), milestones: array(milestone, 64), dayLogs: array(dayLog, 8192),
-});
+}, { shelf: array(isShelfBook, MAX_SHELF) });
 
 export function compactSave(data: AppSavedData): AppSavedData {
   return { ...data, actionRecords: data.actionRecords.slice(0, MAX_ACTIONS), events: data.events.slice(0, MAX_EVENTS) };
@@ -162,7 +167,7 @@ export function decodeBackup(json: string, enforceFileLimit = true): AppSavedDat
       data.dayLogs.some(row => !Number.isInteger(row.parentStressSamples) || row.parentStressSum > 100 * row.parentStressSamples)) {
     throw new Error('This backup has conflicting caregiver, timeline or settings data.');
   }
-  return { ...data, settings: normalizeSimulationTiming(data.settings) };
+  return upgradeSave({ ...data, settings: normalizeSimulationTiming(data.settings) });
 }
 
 export async function readBackup(file: File): Promise<AppSavedData> {
