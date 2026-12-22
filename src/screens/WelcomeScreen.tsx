@@ -29,6 +29,10 @@ export const WelcomeScreen: React.FC<{ onStart: () => void; onJoin?: () => void;
         </p>
         <button type="button" onClick={onStart} className="w-full min-h-14 px-6 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-xl font-bold">Meet your baby</button>
         {onJoin && <button type="button" onClick={onJoin} className="w-full min-h-12 px-6 rounded-full bg-stone-800 hover:bg-stone-700 text-lg font-semibold">I have a code</button>}
+        <a href="./quiet.html" className="w-full min-h-14 px-6 py-2.5 rounded-3xl bg-stone-800 hover:bg-stone-700 flex flex-col justify-center text-center">
+          <span className="text-lg font-semibold">Just sit for a while</span>
+          <span className="text-base leading-snug text-stone-300">A slow train, the sea, some rain. Nothing to look after.</span>
+        </a>
         {children}
         <p className="text-sm leading-relaxed text-stone-300">
           Free and private. Your baby is saved on this device{onJoin && ', and leaves it only if you share them with a second phone'}. Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}

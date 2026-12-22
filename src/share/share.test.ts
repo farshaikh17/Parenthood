@@ -21,7 +21,8 @@ const family = createMockParents();
 const [SAM, RILEY] = family.map(p => p.id);
 const start = (): AppSavedData => ({
   userProfile: { id: 'u', motivation: 'curious_adult', householdType: 'two_parent', primaryParentName: 'Sam', partnerName: 'Riley', onboardingCompleted: true, activeParentId: SAM, createdAt: T0 },
-  baby: createMockBaby({ birthTimestamp: T0 - 20 * 864e5, developmentalAgeDays: 20 }),
+  // Long enough that locked text, which is random letters, can't spell it by chance
+  baby: createMockBaby({ name: 'Leonora Marigold', birthTimestamp: T0 - 20 * 864e5, developmentalAgeDays: 20 }),
   babyState: createMockState({ hunger: 70, sleepiness: 30, diaperSoiled: 60, diaperType: 'wet', gasDiscomfort: 10, comfort: 60, isSleeping: false, mood: 'fussy' }),
   parents: family, settings: { ...getDefaultSettings(), simulatedTimeMs: T0, lastRealTimestampMs: T0 },
   actionRecords: [], events: [], journalEntries: [], milestones: INITIAL_MILESTONES, dayLogs: [],
@@ -51,7 +52,7 @@ describe('the code', () => {
     expect(await open((await keysFrom(a)).key, sealed)).toEqual({ name: 'Mia', secretWords: 'x'.repeat(5000) });
     await expect(open((await keysFrom(newSecret())).key, sealed)).rejects.toThrow();
     await expect(open(k.key, sealed.slice(0, 40) + (sealed[40] === 'A' ? 'B' : 'A') + sealed.slice(41))).rejects.toThrow();
-    expect(atob(sealed)).not.toContain('Mia');
+    expect(atob(sealed)).not.toContain('secretWords');
     expect(k.key.extractable).toBe(false);
     expect(k.room + k.pass).not.toContain(a.toLowerCase());
   });
@@ -159,13 +160,22 @@ class Phone {
   }
   do(kind: string, params: object = { amountMl: 60 }) { this.save = act(this.save, kind, params); this.link.changed(); }
 }
-const settle = async (ms = 60) => { await vi.advanceTimersByTimeAsync(ms); const until = performance.now() + 40; while (performance.now() < until) { await new Promise(r => setImmediate(r)); await vi.advanceTimersByTimeAsync(0); } };
+// Waits for the work itself, not for a length of time, so a slow machine can't fail it
+let locking = 0;
+const watchLocks = () => { for (const name of ['encrypt', 'decrypt', 'importKey', 'deriveKey', 'deriveBits', 'digest'] as const) {
+  const real = (crypto.subtle[name] as (...a: unknown[]) => Promise<unknown>).bind(crypto.subtle);
+  vi.spyOn(crypto.subtle, name as 'encrypt').mockImplementation(((...a: unknown[]) => { locking++; return real(...a).finally(() => { locking--; }); }) as never);
+} };
+const settle = async (ms = 60) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  for (let quiet = 0; quiet < 25; quiet = locking ? 0 : quiet + 1) { await new Promise(r => setImmediate(r)); await vi.advanceTimersByTimeAsync(0); }
+};
 
 it('starts from a copy that can be sent', () => { expect(() => encodeBackup(start())).not.toThrow(); });
 
 describe('two phones and the service', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: T0 }); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], now: T0 }); vi.stubGlobal('CompressionStream', undefined); watchLocks(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   const pair = async () => {
     const secret = newSecret(), wire = new Wire(), sam = new Phone(start(), secret, wire);
     sam.link.start(); await settle();

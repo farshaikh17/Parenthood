@@ -30,12 +30,15 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  // The part after # is for the page, not for finding it
+  url.hash = '';
   const path = url.pathname.slice(scope.pathname.length);
   const rootNavigation = request.mode === 'navigate' && (path === '' || path === 'index.html');
-  if (!rootNavigation && !known.has(url.href)) return;
+  const quiet = request.mode === 'navigate' && (path === 'quiet' || path === 'quiet.html');
+  if (!rootNavigation && !quiet && !known.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(current);
     // ignoreVary: a host that adds `Vary: Origin` must not make cached assets miss offline
-    return (await cache.match(rootNavigation ? shell : request, { ignoreVary: true })) || fetch(request);
+    return (await cache.match(rootNavigation ? shell : quiet ? new URL('quiet.html', scope).href : request, { ignoreVary: true })) || fetch(request);
   })());
 });

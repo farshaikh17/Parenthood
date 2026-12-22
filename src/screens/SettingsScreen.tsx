@@ -8,6 +8,7 @@ import { SimulationSettings } from '../types';
 import { Choices, Section, Toggle, page, quietButton } from '../components/ui';
 import { DISCLAIMER_LONG, TIME_MODEL_EXPLAINER } from '../content/copy';
 import { estimateRealDays } from '../simulation/clock';
+import { sendLink } from '../utils/send';
 import { canPromptInstall, isIOSDevice, isInstalled, onInstallAvailabilityChange, promptInstall } from '../pwa/install';
 
 interface SettingsScreenProps {
@@ -37,6 +38,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [installTick, setInstallTick] = useState(0);
   useEffect(() => onInstallAvailabilityChange(() => setInstallTick(t => t + 1)), []);
   void installTick;
+  const [sent, setSent] = useState('');
   return (
     <div className={page}>
       <h2 className="sr-only">Settings</h2>
@@ -67,6 +69,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </Section>
       )}
 
+      <Section title="Just sit for a while" note={`Six quiet places with nothing to look after, and a timer if you want to nod off.${babyName ? ` ${babyName} counts as you being away.` : ''}`}>
+        <a href="./quiet.html" className={`${quietButton} inline-flex items-center`}>Find a seat</a>
+      </Section>
+      <Section title="Send Parenthood to someone" note="It's free for everyone. They'd start with a baby of their own; yours stays here.">
+        <button type="button" onClick={async () => setSent(await sendLink({ title: 'Parenthood', text: "A baby is about to need you, and they can't tell you why.", url: new URL('./', location.href).href }))} className={quietButton}>Send the link</button>
+        <p role="status" className="text-base text-lamp empty:hidden">{sent}</p>
+      </Section>
       {together}
       {backupControls}
       {tellUs}

@@ -24,6 +24,7 @@ It is not medical advice or an assessment of anyone's fitness to parent.
 - Seven hidden traits per baby, learned through care.
 - Care actions, away-care, an event timeline, and factual journals and reports.
 - In-app night alerts when enabled; no notifications after the app closes.
+- Just sit for a while: six quiet, moving places with sound, breathing and a timer, at `quiet.html`. Nothing to look after.
 - Two parents, two phones: with the optional sharing service set up, invite the other parent to look after the same baby from their own phone. The shared copy is locked on the phone; the service can't read it. See [DEPLOY.md](DEPLOY.md).
 - Browser-local saves and offline access after the first successful online visit. Use Settings to download a private backup or restore it on another device. No account.
 - One writable Parenthood tab or installed window per browser profile. A second waits for the first to close, so it cannot overwrite a newer save.

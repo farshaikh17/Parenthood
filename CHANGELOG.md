@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.0
+
+### Just sit for a while
+- A page of its own with nothing to look after: a slow train, rain on the window, the sea, snow, a fire by a lake, and a nursery where the baby is finally asleep. If you have a baby, it's them.
+- Each place has its own sound and answers a touch. You can draw on the misted glass.
+- Breathe along, wind up the music box, choose the light, or set a timer that fades everything out.
+- Send any place to anyone with one link. It's free, needs no account, and opens without a signal after the first visit.
+- Works on its own, even where the simulation can't, and never changes a baby's saved progress.
+
+### Also new
+- Send Parenthood to someone, in Settings.
+
 ## 3.2.0
 
 ### Two phones, one baby
