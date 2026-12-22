@@ -24,6 +24,9 @@ import { CareIcon } from '../scene/CareIcons';
 import { VignetteArt } from '../scene/VignetteArt';
 import { lifeOf } from '../simulation/life';
 import type { LifeMoment } from '../content/moments';
+import type { First, FirstKind } from '../simulation/firstDay';
+import { CHAPTERS, chapterIndex } from '../simulation/chapters';
+import { realDaysUntilAge } from '../simulation/clock';
 
 interface DashboardScreenProps {
   baby: Baby;
@@ -36,6 +39,10 @@ interface DashboardScreenProps {
   milestones: Milestone[];
   /** Something else has the screen, so the room keeps quiet. */
   covered: boolean;
+  /** The other parent, on their own phone. */
+  partner?: { name: string; here: boolean; doing: string | null; away: boolean } | null;
+  /** What the other parent did since this phone was last open. */
+  news?: string | null;
   /** When the player last did something for the baby, or 0. */
   lastCareAt: number;
   moment: CareMoment | null;
@@ -44,6 +51,12 @@ interface DashboardScreenProps {
   /** Something in the parents' own life is waiting. */
   life: LifeMoment | null;
   onLife: () => void;
+  /** Being shown round, on the first day only. */
+  guide: { done: number; total: number; next: First | null } | null;
+  onFirst: (kind: FirstKind) => void;
+  onHello: () => void;
+  /** A calendar entry for when the baby will probably wake. */
+  onRemind: (at: number) => void;
   onCare: (actionType: string) => void;
   onSwitchActiveParent: (parentId: string) => void;
   onResolveEvent: (eventId: string) => void;
@@ -67,7 +80,7 @@ const DOING: Record<CareMoment, (n: string) => string> = {
 const SHOWN_BY_THE_ROOM = ['hunger_cue', 'crying_spell', 'night_waking', 'sleep_regression', 'evening_fussiness'];
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
-  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, covered, lastCareAt, moment, result, life, onLife,
+  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, covered, partner = null, news = null, lastCareAt, moment, result, life, onLife, guide, onFirst, onHello, onRemind,
   onCare, onSwitchActiveParent, onResolveEvent, onNavigate,
 }) => {
   const activeParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0];
@@ -91,9 +104,16 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   );
   const lookInText = lookIn && new Date(Math.round(lookIn / 600_000) * 600_000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+  const first = guide?.next ?? null;
+  const nextChapter = CHAPTERS[chapterIndex(ageDays) + 1];
+  const daysOff = nextChapter && realDaysUntilAge(baby.developmentalAgeDays ?? 0, nextChapter.from, settings.compressionSchedule);
+  const comingUp = nextChapter && `Next: “${nextChapter.title}”, ${daysOff < 1 ? 'within a day' : daysOff < 1.5 ? 'in about a day' : `in about ${Math.round(daysOff)} days`}.`;
+
   const signs = cueSentences(cues).slice(0, 2).join(' ');
   const upset = ['fussy', 'active_crying', 'inconsolable'].includes(babyState.mood);
   const busy = moment !== null;
+  const theirTurn = !moment && partner?.doing ? partner.doing : null;
+  const babyAway = Boolean(theirTurn && partner?.away);
 
   const things: { kind: string; label: string }[] = [
     { kind: 'feed', label: 'Milk' }, { kind: 'burp', label: 'Burp' }, { kind: 'change_diaper', label: 'Nappy' }, { kind: 'cuddle', label: 'Cuddle' }, { kind: 'put_to_sleep', label: 'Cot' },
@@ -130,6 +150,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
   const handleTouch = (zone: TouchZone) => {
     if (moment) return;
+    onHello();
     const a = answerTouch(zone, baby.name, babyState, stage);
     setTouch({ zone, reaction: a.reaction, key: Date.now() });
     setWaving(false);
@@ -146,7 +167,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     soundFx.setAmbience(covered ? 'none' : weather === 'rain' ? 'rain' : hour < 5 || hour >= 21 ? 'night' : 'day');
   }, [covered, weather, Math.floor(hour)]);
   useEffect(() => () => { soundFx.setAmbience('none'); soundFx.stopLullaby(); soundFx.hush(); }, []);
-  const crying = !covered && !moment && (babyState.mood === 'active_crying' || babyState.mood === 'inconsolable');
+  const crying = !covered && !moment && !theirTurn && (babyState.mood === 'active_crying' || babyState.mood === 'inconsolable');
   useEffect(() => {
     if (!crying) { soundFx.hush(); return; }
     const cry = () => { if (document.visibilityState !== 'hidden') soundFx.playCry(babyState.mood === 'inconsolable' ? 0.7 : 0.45, 3.5); };
@@ -167,9 +188,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} moment={moment} pictures={pictures}
           hour={hour} touch={touch} lampOn={lampOn} weather={weather} cat={cat} catLooking={catLooking} musicBox={song !== null} toy={lifeOf(baby).moments.toy}
           season={seasonAt(settings.simulatedTimeMs)} room={roomOf(baby)} sill={souvenirs(lifeOf(baby).seen)} sibling={baby.sibling} siblingWaving={waving}
-          carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
+          carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))} babyAway={babyAway}
         />
-        {!moment && (
+        {!moment && !babyAway && (
           <RoomTouch
             name={baby.name} look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} touch={touch} carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
             pictures={pictures.length} lampOn={lit} musicOn={song !== null} cat={cat}
@@ -177,7 +198,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             onLamp={() => { setLampOn(!lit); soundFx.playClick(); }}
             onMusic={() => (song ? soundFx.stopLullaby() : soundFx.startLullaby())}
             sibling={baby.sibling && siblingUp(hour) ? baby.sibling.name : null}
-            onSibling={() => { setWaving(true); setAnswer(siblingSays(baby.sibling!.name, baby.name, ageDays, Math.floor(settings.simulatedTimeMs / 86_400_000) + hellos)); setHellos(n => n + 1); soundFx.playGiggle(); }}
+            onSibling={() => { setWaving(true); setAnswer(siblingSays(baby.sibling!.name, baby.name, ageDays, Math.floor(settings.simulatedTimeMs / 86_400_000) + hellos, babyState.isSleeping)); setHellos(n => n + 1); soundFx.playGiggle(); }}
             onCat={() => { setCatLooking(true); setAnswer('The cat from next door. It blinks slowly and stays where it is.'); }}
             onPictures={() => onNavigate('journal')}
           />
@@ -187,25 +208,31 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       {/* What you notice, and what you can do about it */}
       <div className="shrink-0 md:w-[23rem] lg:w-[25rem] md:overflow-y-auto flex flex-col gap-3 px-4 pt-3 pb-2 md:px-6 md:py-6">
         <div className="min-h-[5.25rem]">
-          <p role="status" className="sr-only">{baby.name} is {MOOD_WORDS[babyState.mood]}.</p>
+          <p role="status" className="sr-only">{theirTurn ?? `${baby.name} is ${MOOD_WORDS[babyState.mood]}.`}</p>
           {moment ? (
             <p className="font-story text-xl leading-snug text-lamp">{DOING[moment](baby.name)}</p>
           ) : answer ? (
             <p className="font-story text-xl leading-snug text-lamp" role="status">{answer}</p>
           ) : result ? (
             <p aria-hidden="true" className={`font-story text-lg leading-snug ${result.tone === 'bad' ? 'text-rose-200' : 'text-lamp'}`}>{result.text}</p>
+          ) : theirTurn ? (
+            <p aria-hidden="true" className="font-story text-xl leading-snug">{theirTurn}</p>
           ) : (
             <>
               <p className="font-story text-xl leading-snug">{describeBaby(baby, babyState, stage)}</p>
               {signs && <p className="mt-1.5 text-base leading-snug text-stone-300">{signs}</p>}
-              {!hasCared && upset && <p className="mt-1.5 text-base leading-snug text-lamp">Watch {baby.name}. Touch a cheek, a hand or the tummy to find out more, then try the shelf.</p>}
-              {away && <p className="mt-1.5 text-base leading-snug text-stone-300"><strong className="text-stone-100">{away.title}:</strong> {away.description}</p>}
-              {lookInText && hasCared && !away && (
+              {!hasCared && upset && !guide?.next && <p className="mt-1.5 text-base leading-snug text-lamp">Watch {baby.name}. Touch a cheek, a hand or the tummy to find out more, then try the shelf.</p>}
+              {news && <p className="mt-1.5 text-base leading-snug text-stone-300"><strong className="text-stone-100">While you weren't looking:</strong> {news}</p>}
+              {away && !news && <p className="mt-1.5 text-base leading-snug text-stone-300"><strong className="text-stone-100">{away.title}:</strong> {away.description}</p>}
+              {lookInText && hasCared && !away && !news && (
                 <p className="mt-1.5 text-base leading-snug text-stone-300">
-                  {babyState.isSleeping ? 'Will probably wake' : 'Will probably want someone'} around {lookInText}.
-                  {settings.awayAutopilotEnabled !== false && ' Someone will cover if you close the app.'}
+                  {babyState.isSleeping ? 'Will probably wake' : 'Will probably want someone'} around {lookInText}.{babyState.isSleeping && ' '}
+                  {babyState.isSleeping
+                    ? <button type="button" onClick={() => onRemind(Math.round(lookIn! / 600_000) * 600_000)} className="min-h-8 px-3 rounded-full bg-stone-800 hover:bg-stone-700 text-sm font-semibold text-stone-100">Remind me</button>
+                    : settings.awayAutopilotEnabled !== false && ' Someone will cover if you close the app.'}
                 </p>
               )}
+              {babyState.isSleeping && hasCared && !away && !news && comingUp && <p className="mt-1 text-base leading-snug text-stone-300 [@media(max-height:700px)]:hidden">{comingUp}</p>}
             </>
           )}
         </div>
@@ -216,13 +243,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </p>
         )}
 
-        {life && hasCared && !moment && (
+        {theirTurn ? null : first && !moment ? (
+          <button type="button" onClick={() => (first.kind === 'hello' ? handleTouch('hand') : onFirst(first.kind))} className="w-full min-h-14 rounded-2xl bg-stone-800 hover:bg-stone-700 text-left px-4 py-3">
+            <span className="block text-base leading-snug text-stone-300">{first.text}</span>
+            <span className="mt-1 flex items-baseline justify-between gap-3"><span className="font-story text-lg font-semibold leading-tight text-lamp [overflow-wrap:anywhere]">{first.label}</span><span className="shrink-0 text-sm text-stone-300">{guide!.done} of {guide!.total} firsts</span></span>
+          </button>
+        ) : life && hasCared && !moment && (
           <button type="button" onClick={onLife} className="w-full min-h-14 flex items-center gap-3 rounded-2xl overflow-hidden bg-stone-800 hover:bg-stone-700 text-left pr-4">
             <VignetteArt close kind={life.art} className="w-20 h-14 shrink-0" />
             <span className="font-story text-lg font-semibold leading-tight">{life.title}</span>
           </button>
         )}
-
         <div className="space-y-3.5" role="group" aria-label={`Care for ${baby.name}`}>
           {shelves.map((shelf, i) => (
             <div key={i} className="care-shelf grid grid-cols-6">
@@ -253,7 +284,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <button type="button" onClick={() => onNavigate('parent_status')} className="min-h-11 text-left text-stone-300 hover:text-stone-100 [overflow-wrap:anywhere]">
             <strong className="text-stone-100">{activeParent.name}</strong> is {activeParent.stressLevel > 70 ? 'worn thin' : activeParent.energy < 35 || activeParent.sleepDebtHours > 6 ? 'very tired' : activeParent.stressLevel > 45 ? 'feeling the strain' : 'doing all right'}
           </button>
-          {otherParent && (
+          {partner ? (
+            <button type="button" onClick={() => onNavigate('parent_status')} className="shrink-0 max-w-[50%] min-h-11 flex items-center gap-2 text-stone-300 hover:text-stone-100">
+              <span aria-hidden="true" className={`w-2.5 h-2.5 shrink-0 rounded-full ${partner.here ? 'bg-teal-400' : 'border-2 border-stone-400'}`} />
+              <span className="truncate">{partner.name} {partner.here ? 'is here too' : "isn't here"}</span>
+            </button>
+          ) : otherParent && (
             <button type="button" onClick={() => onSwitchActiveParent(otherParent.id)} className="shrink-0 max-w-[50%] min-h-11 px-4 rounded-full bg-stone-800 hover:bg-stone-700 font-semibold text-stone-100 truncate">
               Hand over to {otherParent.name}
             </button>

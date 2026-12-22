@@ -64,6 +64,17 @@ export function advanceDevelopmentalAge(ageDays: number, deltaSimMs: number, sch
   return Math.min(age, JOURNEY_END_AGE_DAYS + 30); // allow a little overrun; UI treats >= END as complete
 }
 
+/** Real days until a baby reaches an age. */
+export function realDaysUntilAge(ageDays: number, target: number, schedule: CompressionStage[] = DEFAULT_COMPRESSION_SCHEDULE): number {
+  let from = ageDays, total = 0;
+  for (const s of schedule) {
+    if (from >= target) break;
+    const to = Math.min(target, s.untilAgeDays);
+    if (to > from) { total += (to - from) / s.devDaysPerRealDay; from = to; }
+  }
+  return total;
+}
+
 /** Estimated total real days for the whole schedule (for disclosure in onboarding/settings). */
 export function estimateRealDays(schedule: CompressionStage[]): number {
   let prev = 0;

@@ -20,6 +20,7 @@
       "purpose": "any"
     }
   ],
+  "shortcuts": [{ "name": "Just sit for a while", "short_name": "Just sit", "url": "./quiet.html", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }],
   "id": "./",
   "scope": "./"
 }

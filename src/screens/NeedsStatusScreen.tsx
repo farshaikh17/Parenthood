@@ -41,7 +41,7 @@ export const NeedsStatusScreen: React.FC<NeedsStatusScreenProps> = ({
   const needs = [
     { label: 'Hunger', value: babyState.hunger, worry: babyState.hunger > 60, action: 'feed', verb: 'Feed' },
     ...(ageDays >= SOLIDS_MIN_AGE_DAYS ? [{ label: 'Interest in solids', value: babyState.solidFoodHunger || 0, worry: false, action: 'feed_solids', verb: 'Offer' }] : []),
-    { label: 'Tiredness', value: babyState.sleepiness, worry: babyState.sleepiness > 75, action: babyState.isSleeping ? 'cuddle' : 'put_to_sleep', verb: babyState.isSleeping ? 'Hold' : 'Put down' },
+    { label: 'Tiredness', value: babyState.sleepiness, worry: babyState.sleepiness > 75, action: babyState.isSleeping ? 'cuddle' : 'put_to_sleep', verb: babyState.isSleeping ? 'Hold' : 'Try the cot' },
     { label: 'Nappy', value: babyState.diaperSoiled, worry: babyState.diaperSoiled > 50, action: 'change_diaper', verb: 'Change' },
     { label: 'Wind', value: babyState.gasDiscomfort, worry: babyState.gasDiscomfort > 50, action: 'burp', verb: 'Burp' },
     { label: 'Comfort', value: babyState.comfort, worry: babyState.comfort < 40, action: 'cuddle', verb: 'Cuddle' },

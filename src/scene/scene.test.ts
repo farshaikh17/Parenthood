@@ -41,7 +41,7 @@ describe('cues', () => {
     expect(words).not.toMatch(/hungry|tired|sleepy|wind|gas|feed|burp|change/);
   });
   it('is quiet for a settled baby, and hides awake signs during sleep', () => {
-    expect(cueSentences(readCues(createMockState(), T))).toEqual([]);
+    expect(cueSentences(readCues(createMockState(), new Date(2026, 3, 8, 13).getTime()))).toEqual([]);
     expect(cueSentences(readCues(createMockState({ isSleeping: true, hunger: 90, sleepiness: 90, gasDiscomfort: 90 }), T))).toEqual([]);
   });
 });

@@ -106,3 +106,19 @@ test('the public share card ships with truthful metadata and stays out of the of
   assert.ok(card.length < 180000, 'share card stays lightweight');
   assert.ok(!worker.includes('parenthood-preview.jpg'), 'no added offline cache download');
 });
+
+test('the quiet page opens offline with everything it needs, from a link to any scene, and has its own share card', async () => {
+  const h = harness();
+  await h.lifecycle('install');
+  const file = await readFile(new URL('quiet.html', dist), 'utf8');
+  for (const link of ['quiet.html#train', 'quiet.html?from=friend#sea', 'quiet#rain']) assert.equal(await (await h.respond(link, 'navigate')).text(), file);
+  const assets = [...file.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map(m => m[1]);
+  assert.ok(assets.length >= 3);
+  for (const asset of assets) assert.ok((await (await h.respond(asset)).text()).length > 100);
+  assert.equal(h.actions.network, 0);
+  assert.match(file, /Content-Security-Policy/);
+  assert.ok(file.includes('content="https://farshaikh17.github.io/Parenthood/quiet-preview.jpg"') && !file.includes('parenthood-preview'));
+  const card = await readFile(new URL('quiet-preview.jpg', dist));
+  assert.equal(card.readUInt16BE(0), 0xffd8);
+  assert.ok(card.length < 180000 && !worker.includes('quiet-preview.jpg'));
+});

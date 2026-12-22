@@ -21,6 +21,9 @@ interface ParentStatusScreenProps {
   actionRecords?: CareActionRecord[];
   events?: SimulationEvent[];
   dayLogs?: DayLog[];
+  /** Each parent has their own phone, so there's no handing over. */
+  shared?: boolean;
+  together?: React.ReactNode;
 }
 
 const WORK: Record<Parent['workStatus'], string> = { parental_leave: 'On parental leave', part_time: 'Working part time', full_time: 'Working full time', homemaker: 'At home' };
@@ -35,7 +38,9 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
   onOpenSelfCare,
   actionRecords = [],
   events = [],
-  dayLogs = []
+  dayLogs = [],
+  shared = false,
+  together,
 }) => {
   const memorySentences = baby && babyState ? memoryToSentences(baby.name, buildMemorySummary(baby, babyState, parents, actionRecords, events, dayLogs)) : [];
   const activeParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0];
@@ -43,6 +48,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
   return (
     <div className={page}>
       <h2 className="sr-only">How everyone is holding up</h2>
+      {together}
       <div className={`grid gap-5 ${parents.length > 1 ? 'md:grid-cols-2' : ''}`}>
         {parents.map(p => {
           const here = p.id === activeParent.id;
@@ -53,9 +59,9 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{p.name}</h3>
-                  <p className="text-base text-stone-300">{WORK[p.workStatus]}{here && parents.length > 1 ? ', looking after the baby now' : ''}</p>
+                  <p className="text-base text-stone-300">{WORK[p.workStatus]}{here && parents.length > 1 ? (shared ? '. You, on this phone' : ', looking after the baby now') : ''}</p>
                 </div>
-                {!here && <button type="button" onClick={() => onSwitchActiveParent(p.id)} className={`${quietButton} shrink-0`}>Hand over</button>}
+                {!here && !shared && <button type="button" onClick={() => onSwitchActiveParent(p.id)} className={`${quietButton} shrink-0`}>Hand over</button>}
               </div>
               <div className="grid grid-cols-2 gap-x-5 gap-y-3">
                 <Meter label="Energy" value={`${Math.round(p.energy)}%`} percent={p.energy} worry={p.energy < 35} />

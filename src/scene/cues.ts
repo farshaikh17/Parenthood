@@ -4,6 +4,7 @@
  */
 
 import { BabyState } from '../types';
+import { isNightAt, sleepDrive, TIRED, TOO_HUNGRY } from '../simulation/sleep';
 
 /** What a watching parent could notice. The picture and the caption both come from here, so they always agree. */
 export interface Cues {
@@ -18,11 +19,11 @@ export interface Cues {
 export function readCues(s: BabyState, simTime: number): Cues {
   const awake = !s.isSleeping;
   return {
-    rooting: awake && s.hunger > 55,
-    lipSmacking: awake && s.hunger > 38 && s.hunger <= 55,
+    rooting: awake && s.hunger > TOO_HUNGRY,
+    lipSmacking: awake && s.hunger > 38 && s.hunger <= TOO_HUNGRY,
     kneesUp: awake && s.gasDiscomfort > 30,
     heavyNappy: s.diaperSoiled > 45,
-    rubbingEyes: awake && s.sleepiness > 62,
+    rubbingEyes: awake && sleepDrive(s, isNightAt(simTime)) >= TIRED,
     snuffly: s.healthState === 'sniffles' && (s.healthUntil || 0) > simTime,
   };
 }

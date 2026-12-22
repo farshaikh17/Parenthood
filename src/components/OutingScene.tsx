@@ -36,9 +36,11 @@ export const OutingScene: React.FC<Props> = ({ baby, babyState, place, hour, wea
   const [sights] = useState<Sight[]>(() => {
     const known = lifeOf(baby).seen;
     // New things are a little more likely to turn up than old friends
-    return place.sights.filter(s => (s.id !== 'fox' && s.id !== 'window') || dark)
+    return place.sights.filter(s => ((s.id !== 'fox' && s.id !== 'window') || dark) && (s.id !== 'kite' || weather === 'clear'))
       .map(s => ({ s, o: Math.random() + (known.includes(s.id) ? 0.5 : 0) })).sort((a, b) => a.o - b.o).slice(0, babyState.hunger > 72 ? 2 : 4).map(x => x.s);
   });
+  // Fixed when you set off, so the words don't change halfway round
+  const [asleep] = useState(babyState.isSleeping);
   const [at, setAt] = useState(0);
   const [seen, setSeen] = useState<string[]>([]);
   const sight = sights[at] as Sight | undefined;
@@ -49,19 +51,20 @@ export const OutingScene: React.FC<Props> = ({ baby, babyState, place, hour, wea
   const ground = mix(scene.ground, season === 'autumn' && place.id === 'park' ? '#c9a35c' : white, season === 'autumn' && place.id === 'park' ? (dark ? 0.2 : 0.55) : cover), path = mix(scene.path, white, cover * 0.7), back = scene.back;
   const falling = snowy || (!wet && place.id !== 'sea' && (season === 'spring' || season === 'autumn'));
   // Everything here has been seen now, and something comes home with you
-  const complete = !finished(place, lifeOf(baby).seen) && finished(place, [...lifeOf(baby).seen, ...seen]);
+  const complete = !asleep && !finished(place, lifeOf(baby).seen) && finished(place, [...lifeOf(baby).seen, ...seen]);
   useEffect(() => { soundFx.setAmbience(wet ? 'rain' : dark ? 'night' : 'day'); return () => soundFx.setAmbience('none'); }, [wet, dark]);
-  const home = () => onDone(at === 0 && !seen.length ? null : seen);
+  const home = () => onDone(at === 0 && !seen.length ? null : asleep ? [] : seen);
   const look = () => {
     if (!sight || noticed) return;
     setSeen(s => [...s, sight.id]);
     navigator.vibrate?.(10);
+    if (asleep) return;
     if (seen.length % 2) soundFx.playGiggle(); else soundFx.playBabyCoo();
   };
-  const upset = babyState.hunger > 72 && at >= 1;
-  const text = !sight ? (seen.length ? complete ? `That's all of it. You've seen everything there is to see here. Somehow ${SOUVENIRS[place.id].label} has come home in the pram.` : `That's far enough. ${baby.name} is full of it all.` : 'A quiet one. You walked, and nothing was asked of you.')
-    : noticed ? sight.line
-      : at === 0 ? `${place.label}${wet ? ', in the rain. You went anyway' : snowy ? `, in the snow. ${baby.name} has never seen anything like it` : !dark && season === 'spring' && place.id === 'park' ? ', and everything is in blossom' : !dark && season === 'autumn' && place.id === 'park' ? ', and the trees have all gone orange' : dark ? ', in the dark. Just the two of you' : ''}.` : upset ? `${baby.name} is getting hungry. Not long now.` : 'And on you go.';
+  const upset = !asleep && babyState.hunger > 72 && at >= 1;
+  const text = !sight ? (seen.length ? complete ? `That's all of it. You've seen everything there is to see here. Somehow ${SOUVENIRS[place.id].label} has come home in the pram.` : asleep ? `That's far enough. ${baby.name} missed all of it.` : `That's far enough. ${baby.name} is full of it all.` : 'A quiet one. You walked, and nothing was asked of you.')
+    : noticed ? (asleep ? `${sight.label}. ${baby.name} sleeps on. You'll show them another day.` : sight.line)
+      : at === 0 ? `${place.label}${wet ? ', in the rain. You went anyway' : snowy ? `, in the snow. ${asleep ? `${baby.name} hasn't noticed` : `${baby.name} has never seen anything like it`}` : !dark && season === 'spring' && place.id === 'park' ? ', and everything is in blossom' : !dark && season === 'autumn' && place.id === 'park' ? ', and the trees have all gone orange' : dark ? ', in the dark. Just the two of you' : ''}.` : upset ? `${baby.name} is getting hungry. Not long now.` : 'And on you go.';
 
   return (
     <FullScene label={place.label} onEscape={home}>
@@ -83,7 +86,7 @@ export const OutingScene: React.FC<Props> = ({ baby, babyState, place, hour, wea
             )}
             <g transform={sight ? 'translate(-50 0)' : undefined} aria-hidden="true"><g className={sight ? 'stroll' : undefined}>
               <path d="M74,412 A106,122 0 0 1 286,412 Z" fill="#3e70ac" /><path d="M92,412 A88,104 0 0 1 268,412 Z" fill="#2f5a92" />
-              <g transform="translate(180 404) scale(.86)"><BabyFigure look={appearanceOf(baby)} mood={babyState.isSleeping ? 'sleeping_light' : upset ? 'fussy' : noticed ? 'playful' : 'quiet_alert'} stage={getDevelopmentalStage(getDevelopmentalAgeDays(baby))} bundled /></g>
+              <g transform="translate(180 404) scale(.86)"><BabyFigure look={appearanceOf(baby)} mood={asleep ? 'sleeping_light' : upset ? 'fussy' : noticed ? 'playful' : 'quiet_alert'} stage={getDevelopmentalStage(getDevelopmentalAgeDays(baby))} bundled /></g>
               <path d="M70,424 h220 q-6,92 -74,96 h-72 q-68,-4 -74,-96Z" fill="#4a7fbd" /><path d="M66,420 h228" stroke="#7db7e8" strokeWidth="13" strokeLinecap="round" />
               {[118, 242].map(x => <g key={x}><circle cx={x} cy="534" r="22" fill="#2a1f24" /><circle cx={x} cy="534" r="9" fill="#cfc5dd" /></g>)}
             </g></g>
@@ -97,7 +100,7 @@ export const OutingScene: React.FC<Props> = ({ baby, babyState, place, hour, wea
             {sight ? <>
               <button type="button" onClick={home} className="min-h-14 rounded-full bg-stone-800 hover:bg-stone-700 font-semibold">Go home</button>
               {noticed ? <button key="walk" type="button" data-autofocus onClick={() => setAt(at + 1)} className={primaryButton}>Keep walking</button>
-                : <button key="look" type="button" data-autofocus onClick={look} className={primaryButton}>Look!</button>}
+                : <button key="look" type="button" data-autofocus onClick={look} className={primaryButton}>{asleep ? 'Have a look' : 'Look!'}</button>}
             </> : <button type="button" autoFocus onClick={home} className={`${primaryButton} col-span-2`}>Home</button>}
           </div>
         </div>

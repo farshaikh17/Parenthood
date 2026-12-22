@@ -56,7 +56,7 @@ export function BackupControls({ onRestore, onExport }: Props) {
       <h2 id={id} className="text-lg font-bold">Backup</h2>
       <p className="text-base leading-relaxed text-stone-300">
         {onExport
-          ? 'Save a file to move your simulation to another browser or device. Keep it private: it includes your names and journal notes. Nothing is uploaded.'
+          ? 'Save a file to move your simulation to another browser or device. Keep it private: it includes your names and journal notes. The file isn\'t uploaded.'
           : 'Restore a simulation from a Parenthood backup file. Nothing is uploaded.'}
       </p>
       <div className="flex flex-wrap gap-2">

@@ -53,7 +53,7 @@ export const Toggle: React.FC<{ id?: string; label: string; note?: React.ReactNo
 
 export const Meter: React.FC<{ label: string; value: string; percent: number; worry?: boolean }> = ({ label, value, percent, worry }) => (
   <div>
-    <div className="flex justify-between gap-2 text-base"><span className="text-stone-300">{label}</span><span className="font-bold">{value}</span></div>
+    <div className="flex flex-wrap justify-between gap-x-2 text-base"><span className="text-stone-300 [overflow-wrap:normal]">{label}</span><span className="font-bold whitespace-nowrap">{value}</span></div>
     <div className="mt-1 h-2 rounded-full bg-stone-950 overflow-hidden"><div className={`h-full rounded-full ${worry ? 'bg-rose-400' : 'bg-teal-400'}`} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} /></div>
   </div>
 );

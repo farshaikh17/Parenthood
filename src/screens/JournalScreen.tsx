@@ -22,7 +22,11 @@ import { SightArt } from '../scene/SightArt';
 import { lifeOf } from '../simulation/life';
 import { isLifeNote, isPictureNote, pictureNote } from '../simulation/notes';
 
+export type BookTab = 'pictures' | 'journal' | 'weeks';
 interface JournalScreenProps {
+  openAt?: BookTab;
+  /** Sharing with a second phone, so notes are seen there too. */
+  shared?: boolean;
   baby: Baby;
   milestones: Milestone[];
   journalEntries: JournalEntry[];
@@ -34,6 +38,8 @@ interface JournalScreenProps {
 }
 
 export const JournalScreen: React.FC<JournalScreenProps> = ({
+  openAt = 'pictures',
+  shared = false,
   baby,
   milestones,
   journalEntries,
@@ -43,7 +49,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
   onAddJournalEntry,
   onPictureNote,
 }) => {
-  const [activeTab, setActiveTab] = useState<'pictures' | 'journal' | 'weeks'>('pictures');
+  const [activeTab, setActiveTab] = useState<BookTab>(openAt);
   const weeks = buildWeekSummaries(dayLogs, recentEvents, milestones, baby);
   const [parentNote, setParentNote] = useState<string>('');
 
@@ -156,7 +162,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
           <div className="space-y-3">
             <label htmlFor="diary-note" className="block font-story text-lg font-bold">How was day {ageDays + 1} with {baby.name}?</label>
             <textarea id="diary-note" rows={3} value={parentNote} onChange={(e) => setParentNote(e.target.value)} maxLength={4000} aria-describedby="diary-help" className={`${field} py-3`} />
-            <p id="diary-help" className="text-base text-stone-300">Today's feeds, sleep and crying are added for you. A note is optional, and stays on this device.</p>
+            <p id="diary-help" className="text-base text-stone-300">Today's feeds, sleep and crying are added for you. A note is optional, and {shared ? 'you can both read it' : 'stays on this device'}.</p>
             <button type="button" onClick={handleGenerateReflection} className={quietButton}>Write today's entry</button>
           </div>
 

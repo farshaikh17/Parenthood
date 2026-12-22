@@ -24,7 +24,11 @@ const SAYS: { until: number; lines: ((s: string, n: string) => string)[] }[] = [
     (s, n) => `${s} is teaching ${n} to jump. This is some way off.`,
   ] },
 ];
-export const siblingSays = (sibling: string, baby: string, ageDays: number, turn: number) => {
-  const { lines } = SAYS.find(x => ageDays < x.until)!;
+/** Which of the lines above are true of a sleeping baby, and of one who is awake. */
+const ASLEEP = [[0, 1, 2, 3], [1, 2], [0, 2]], AWAKE = [[0, 1, 3], [0, 1, 2, 3], [0, 1, 2, 3]];
+export const siblingSays = (sibling: string, baby: string, ageDays: number, turn: number, asleep: boolean) => {
+  const age = SAYS.findIndex(x => ageDays < x.until), all = SAYS[age].lines;
+  // Nothing about what the baby is doing that the baby isn't
+  const lines = all.filter((_, i) => (asleep ? ASLEEP : AWAKE)[age].includes(i));
   return lines[turn % lines.length](sibling, baby);
 };

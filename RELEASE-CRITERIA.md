@@ -2,11 +2,12 @@
 
 ## Product scope
 
-Parenthood is a free, single-player simulation of infant care, not advice about real
-children or a test of parenting ability. The promise is that a player can start a
-fictional household, practice caregiving routines and return to their own progress.
-The current release does not promise accounts, cloud sync, data sharing, or alerts
-after the app closes.
+Parenthood is a free simulation of infant care for one player, or two parents on two
+phones. It is not advice about real children or a test of parenting ability. The promise
+is that a player can start a fictional household, practice caregiving routines and
+return to their own progress.
+Sharing a baby between two phones is offered only when the service in `worker/` is set
+up. The current release does not promise accounts or alerts after the app closes.
 
 ## Web release gate
 
