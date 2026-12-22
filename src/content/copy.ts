@@ -49,7 +49,11 @@ export const SOURCES = {
   cdc2mo: { label: 'CDC — Milestones by 2 months (smiles when you talk to or smile at them; makes sounds other than crying; holds head up when on tummy)', url: 'https://www.cdc.gov/ncbddd/actearly/milestones/milestones-2mo.html' },
   cdc4mo: { label: 'CDC — Milestones by 4 months (cooing "oooo/aahh"; brings hands to mouth; pushes up onto forearms on tummy)', url: 'https://www.cdc.gov/ncbddd/actearly/milestones/milestones-4mo.html' },
   nhsUrgentHelp: { label: 'NHS — When to get urgent medical help for babies and children under 5 (trust your instincts; call 999/A&E for breathing difficulty, blue/grey/mottled skin, non-fading rash, fever 38 °C+ under 3 months, weak high-pitched or continuous cry, hard to wake, no wee in 12 h, seizure; call 111 if worried)', url: 'https://www.nhs.uk/baby/health/when-to-get-urgent-medical-help-for-babies-and-children-under-5/' },
-  cdc6mo: { label: 'CDC — Milestones by 6 months (rolls from tummy to back; laughs; takes turns making sounds)', url: 'https://www.cdc.gov/ncbddd/actearly/milestones/milestones-6mo.html' }
+  cdc6mo: { label: 'CDC — Milestones by 6 months (rolls from tummy to back; laughs; takes turns making sounds)', url: 'https://www.cdc.gov/ncbddd/actearly/milestones/milestones-6mo.html' },
+  cdc9mo: { label: 'CDC — Milestones by 9 months (sits without support; makes sounds like "mamamama"; lifts arms to be picked up; looks for dropped things; may be shy around strangers)', url: 'https://www.cdc.gov/act-early/milestones/9-months.html' },
+  cdc1yr: { label: 'CDC — Milestones by 1 year (pulls up to stand; walks holding on to furniture; waves bye-bye; calls a parent "mama" or "dada"; picks things up between thumb and finger)', url: 'https://www.cdc.gov/act-early/milestones/1-year.html' },
+  nhsAvoidFoods: { label: 'NHS — Foods to avoid giving babies and young children (no honey until over 1; no whole nuts under 5; no added salt or sugar)', url: 'https://www.nhs.uk/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/' },
+  nhsAllergens: { label: 'NHS — Introducing foods that could trigger an allergic reaction (from around 6 months, one at a time, in very small amounts)', url: 'https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/food-allergies/' }
 };
 
 /** Educational note for the parent self-care action. */
@@ -68,7 +72,7 @@ export const SELF_CARE_NOTE: ContentItem = {
 
 export const TIME_MODEL_EXPLAINER =
   'Care happens in real time: feeds really are a couple of hours apart and night is your night. ' +
-  'Development is compressed so the six-month journey takes about six to eight real weeks — the newborn weeks pass slowest.';
+  'Development is compressed so the first year takes about ten real weeks. The newborn weeks pass slowest.';
 
 export const EDUCATIONAL_TOPICS: ContentItem[] = [
   {
@@ -205,10 +209,10 @@ export const EVENT_NOTES: Record<string, ContentItem> = {
     summary: 'Milestones in the app unlock by simulated age and current state.',
     body:
       'Real developmental timing varies widely from baby to baby. The ages used in the simulation sit inside the "most babies ' +
-      'by this age" windows published for 2, 4 and 6 months, but a real baby reaching something earlier or later is not a ' +
+      'by this age" windows published for 2, 4, 6, 9 and 12 months, but a real baby reaching something earlier or later is not a ' +
       'verdict on anything.',
     status: 'reviewed',
-    sources: [SOURCES.cdc2mo, SOURCES.cdc4mo, SOURCES.cdc6mo]
+    sources: [SOURCES.cdc2mo, SOURCES.cdc4mo, SOURCES.cdc6mo, SOURCES.cdc9mo, SOURCES.cdc1yr]
   },
   growth_spurt: {
     id: 'growth_spurt',
@@ -293,5 +297,18 @@ export const MILESTONE_NOTES: Record<string, string> = {
   entering_infant_4_6mo: 'The simulated baby is stronger, more curious and starting to move.',
   rolls_over: '"Rolls from tummy to back" is listed for most babies by six months. Once rolling starts, safer-sleep guidance changes — move them onto their back until they can roll both ways.',
   first_solid_food: 'Complementary foods are recommended from about six months, alongside milk. When to start with a real baby is a question for a health professional.',
-  sleep_regression_4mo: 'A temporary period of more night waking modelled in the 4–6 month stage. Real babies vary.'
+  sleep_regression_4mo: 'A temporary period of more night waking modelled in the 4–6 month stage. Real babies vary.',
+  first_tooth: 'Many babies get a first tooth at around six months. Some are born with one, and some are still waiting at a year.',
+  sits_up: '"Sits without support" is listed for most babies by nine months.',
+  babbles: 'Sounds like "mamamama" and "bababababa" are listed for most babies by nine months. Saying them back is a conversation.',
+  finds_hidden: '"Looks for objects when dropped out of sight" is listed for most babies by nine months.',
+  crawls: 'Some babies crawl, some shuffle on their bottoms and some skip it. Crawling is not on the published lists for nine or twelve months.',
+  arms_up: '"Lifts arms up to be picked up" is listed for most babies by nine months.',
+  pulls_up: '"Pulls up to stand" is listed for most babies by one year. It is a good moment to look again at what they can now reach.',
+  pincer: 'Picking things up between thumb and finger is listed for most babies by one year. It also means they can find very small things on the floor.',
+  waves: '"Waves bye-bye" is listed for most babies by one year.',
+  first_word: 'Calling a parent "mama", "dada" or another special name is listed for most babies by one year.',
+  cruises: '"Walks, holding on to furniture" is listed for most babies by one year.',
+  first_birthday: 'Honey is not given to babies until they are over one. Whole nuts wait until five.',
+  first_steps: 'Walking alone is not on the published list for one year. In the simulation each baby starts at a different time, some of them after the birthday. Many real babies do too.'
 };

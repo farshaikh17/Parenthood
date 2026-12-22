@@ -3,7 +3,7 @@
 [Play Parenthood in your browser](https://farshaikh17.github.io/Parenthood/)
 
 A free, educational baby-care simulation. A simulated newborn needs you and can't tell
-you why: watch them, try something, and get to know them over six developmental months.
+you why: watch them, try something, and get to know them over their whole first year, in about ten real weeks.
 It is not medical advice or an assessment of anyone's fitness to parent.
 
 ![Parenthood’s nursery, with a drawn baby and a shelf of things to care for them with](public/parenthood-preview.jpg)
@@ -13,8 +13,12 @@ It is not medical advice or an assessment of anyone's fitness to parent.
 - A drawn baby whose face and body show how they feel. Home describes what you'd notice; the numbers are one step away.
 - Touch to investigate, and rocking by hand. A keyboard or a single button does both.
 - Sound made entirely on the device: a voice for each baby, weather, care and three lullabies.
-- Seven chapters, and a film of your own pictures.
-- Sixteen firsts and milestones, each a picture for the wall that can be saved as an image.
+- Games that end when the baby has had enough, and walks to four places with twenty things to see.
+- Moments in the parents' own lives, with choices that come up again months later.
+- Ten first foods, and a baby with opinions about them.
+- Twelve chapters, a film of your own pictures, a birthday and a letter.
+- A shelf that keeps the book of every baby you've looked after.
+- Thirty firsts and milestones, each a picture for the wall that can be saved as an image.
 - Seven hidden traits per baby, learned through care.
 - Care actions, away-care, an event timeline, and factual journals and reports.
 - In-app night alerts when enabled; no notifications after the app closes.

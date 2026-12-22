@@ -17,7 +17,8 @@ import {
 } from '../types';
 import { INITIAL_MILESTONES } from './initialData';
 import { inchesToCm, lbsOzToGrams } from '../utils/units';
-import { DEFAULT_COMPRESSION_SCHEDULE } from './clock';
+import { DEFAULT_COMPRESSION_SCHEDULE, extendSchedule } from './clock';
+import type { ShelfBook } from './shelf';
 
 /**
  * STORAGE / REPOSITORY BOUNDARY
@@ -53,6 +54,17 @@ export interface AppSavedData {
   journalEntries: JournalEntry[];
   milestones: Milestone[];
   dayLogs: DayLog[];
+  /** Finished books. Only present in backup files; the shelf itself is stored separately. */
+  shelf?: ShelfBook[];
+}
+
+/** Adds milestones and months that a save from an earlier version doesn't know about. */
+export function upgradeSave(data: AppSavedData): AppSavedData {
+  return {
+    ...data,
+    milestones: INITIAL_MILESTONES.map(m => data.milestones.find(s => s.id === m.id) || m),
+    settings: { ...data.settings, compressionSchedule: extendSchedule(data.settings.compressionSchedule) },
+  };
 }
 
 export function getDefaultSettings(): SimulationSettings {
@@ -100,6 +112,7 @@ function migrateSettings(raw: any): SimulationSettings {
     stage && Number.isFinite(stage.untilAgeDays) && stage.untilAgeDays > (i === 0 ? 0 : schedule[i - 1].untilAgeDays)
     && Number.isFinite(stage.devDaysPerRealDay) && stage.devDaysPerRealDay > 0
   )) merged.compressionSchedule = defaults.compressionSchedule;
+  merged.compressionSchedule = extendSchedule(merged.compressionSchedule);
   return normalizeSimulationTiming(merged);
 }
 

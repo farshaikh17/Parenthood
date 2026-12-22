@@ -13,13 +13,16 @@ import { canPromptInstall, isIOSDevice, isInstalled, onInstallAvailabilityChange
 interface SettingsScreenProps {
   settings: SimulationSettings;
   onUpdateSettings: (newSettings: Partial<SimulationSettings>) => void;
-  onResetSimulation: () => void;
+  /** The baby's name, once there is one. */
+  babyName?: string;
+  onResetSimulation: (keepBook: boolean) => void;
   backupControls?: React.ReactNode;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
   onUpdateSettings,
+  babyName,
   onResetSimulation,
   backupControls,
 }) => {
@@ -43,7 +46,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         note={`A dark screen and crying when the baby wakes between ${settings.nighttimeQuietStartHour}:00 and ${settings.nighttimeQuietEndHour}:00. Only while Parenthood is open; nothing is sent after you close it.`} />
 
       <Section title="How time works" note={TIME_MODEL_EXPLAINER}>
-        <p className="text-base text-stone-300">At this pace, six months takes about {estimateRealDays(settings.compressionSchedule)} real days.</p>
+        <p className="text-base text-stone-300">At this pace, the first year takes about {estimateRealDays(settings.compressionSchedule)} real days.</p>
       </Section>
 
       {!isInstalled() && (
@@ -62,10 +65,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <Choices label="Simulation speed" value={settings.isPaused ? null : settings.timeSpeed} onPick={timeSpeed => onUpdateSettings({ timeSpeed, isPaused: false })} options={[{ key: 1, label: 'Real time' }, { key: 60, label: '60 times' }, { key: 300, label: '300 times' }]} />
       )}
 
-      <Section title="Start over" note="Deletes the baby, the parents, the timeline and the book from this browser. Download a backup first if you might want them again.">
+      <Section title="Start again" note={`${babyName ?? 'Your baby'}'s book goes on the shelf: the pictures, the film and the letter. You can't go back to looking after them, unless you download a backup first.`}>
         <button
           type="button"
-          onClick={() => { if (window.confirm('Delete this baby and everything recorded, and start over? This cannot be undone.')) onResetSimulation(); }}
+          onClick={() => { if (window.confirm(`Put ${babyName ?? 'this baby'}'s book on the shelf and start again with a new baby?`)) onResetSimulation(true); }}
+          className={quietButton}
+        >
+          Shelve the book and start again
+        </button>
+      </Section>
+      <Section title="Delete and start over" note="Deletes this baby, the parents, the timeline and the book from this browser. Nothing goes on the shelf, but books already there stay.">
+        <button
+          type="button"
+          onClick={() => { if (window.confirm('Delete this baby and everything recorded, and start over? This cannot be undone.')) onResetSimulation(false); }}
           className="min-h-11 px-5 rounded-full bg-rose-900 hover:bg-rose-800 text-rose-50 text-base font-semibold"
         >
           Delete and start over

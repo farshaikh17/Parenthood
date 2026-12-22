@@ -59,7 +59,7 @@ describe('chapters', () => {
     expect(CHAPTERS[0].from).toBe(0);
     CHAPTERS.slice(1).forEach((c, i) => expect(c.from).toBe(CHAPTERS[i].until));
     expect(CHAPTERS[CHAPTERS.length - 1].until).toBe(JOURNEY_END_AGE_DAYS);
-    expect([0, 6.9, 7, 118, 181, 400].map(chapterIndex)).toEqual([0, 0, 1, 4, 6, 6]);
+    expect([0, 6.9, 7, 118, 181, 182, 400].map(chapterIndex)).toEqual([0, 0, 1, 4, 6, 7, 11]);
   });
 });
 

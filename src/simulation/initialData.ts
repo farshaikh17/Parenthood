@@ -153,5 +153,122 @@ export const INITIAL_MILESTONES: Milestone[] = [
     description: 'A temporary period of more night waking.',
     educationalInsight: MILESTONE_NOTES['sleep_regression_4mo'] || '',
     unlocked: false
+  },
+  {
+    id: 'first_tooth',
+    title: 'First tooth',
+    category: 'sleep_growth',
+    minAgeDays: 186,
+    description: 'One small white edge. You felt it before you saw it.',
+    educationalInsight: MILESTONE_NOTES['first_tooth'] || '',
+    unlocked: false
+  },
+  {
+    id: 'sits_up',
+    title: 'Sitting up',
+    category: 'motor',
+    minAgeDays: 212,
+    description: 'Sat there, unaided, looking as surprised as you.',
+    educationalInsight: MILESTONE_NOTES['sits_up'] || '',
+    unlocked: false
+  },
+  {
+    id: 'babbles',
+    title: 'Talking, sort of',
+    category: 'social',
+    minAgeDays: 222,
+    description: 'Whole sentences of mamama and bababa, with feeling.',
+    educationalInsight: MILESTONE_NOTES['babbles'] || '',
+    unlocked: false
+  },
+  {
+    id: 'finds_hidden',
+    title: 'Where did it go?',
+    category: 'cognitive',
+    minAgeDays: 238,
+    description: 'A dropped spoon still exists, and they went looking for it.',
+    educationalInsight: MILESTONE_NOTES['finds_hidden'] || '',
+    unlocked: false
+  },
+  {
+    id: 'crawls',
+    title: 'On the move',
+    category: 'motor',
+    minAgeDays: 255,
+    description: 'Across the floor, by their own method.',
+    educationalInsight: MILESTONE_NOTES['crawls'] || '',
+    unlocked: false
+  },
+  {
+    id: 'arms_up',
+    title: 'Up, please',
+    category: 'social',
+    minAgeDays: 268,
+    description: 'Both arms in the air, straight at you.',
+    educationalInsight: MILESTONE_NOTES['arms_up'] || '',
+    unlocked: false
+  },
+  {
+    id: 'pulls_up',
+    title: 'Standing up',
+    category: 'motor',
+    minAgeDays: 288,
+    description: 'Up on two feet, holding on to the furniture.',
+    educationalInsight: MILESTONE_NOTES['pulls_up'] || '',
+    unlocked: false
+  },
+  {
+    id: 'pincer',
+    title: 'Finger and thumb',
+    category: 'cognitive',
+    minAgeDays: 298,
+    description: 'Picked up one single crumb, and showed you.',
+    educationalInsight: MILESTONE_NOTES['pincer'] || '',
+    unlocked: false
+  },
+  {
+    id: 'waves',
+    title: 'Waving',
+    category: 'social',
+    minAgeDays: 308,
+    description: 'Waved goodbye. To the door, after everyone had gone.',
+    educationalInsight: MILESTONE_NOTES['waves'] || '',
+    unlocked: false
+  },
+  {
+    id: 'first_word',
+    title: 'A word',
+    category: 'social',
+    minAgeDays: 326,
+    description: 'It might have been a word. You are telling people it was a word.',
+    educationalInsight: MILESTONE_NOTES['first_word'] || '',
+    unlocked: false
+  },
+  {
+    id: 'cruises',
+    title: 'Along the sofa',
+    category: 'motor',
+    minAgeDays: 338,
+    description: 'Sideways, hand over hand, all the way along.',
+    educationalInsight: MILESTONE_NOTES['cruises'] || '',
+    unlocked: false
+  },
+  {
+    id: 'first_birthday',
+    title: 'One year old',
+    category: 'sleep_growth',
+    minAgeDays: 365,
+    description: 'One candle. Most of the cake went in the hair.',
+    educationalInsight: MILESTONE_NOTES['first_birthday'] || '',
+    unlocked: false
+  },
+  {
+    id: 'first_steps',
+    title: 'First steps',
+    category: 'motor',
+    minAgeDays: 350,
+    description: 'Let go, and walked. Three steps, then the floor.',
+    educationalInsight: MILESTONE_NOTES['first_steps'] || '',
+    unlocked: false
   }
 ];

@@ -16,7 +16,7 @@ export type UnitSystem = 'imperial' | 'metric';
 /** Who caused a record: the user, the off-screen autopilot, or the simulation itself. */
 export type RecordSource = 'user' | 'autopilot' | 'system';
 
-export type DevelopmentalStage = 'newborn' | 'social_infant' | 'infant_4_6mo';
+export type DevelopmentalStage = 'newborn' | 'social_infant' | 'infant_4_6mo' | 'sitter' | 'mover';
 
 export type BabyMood = 
   | 'sleeping_deep' 
@@ -47,6 +47,8 @@ export type ActionCategory =
   | 'bathe' 
   | 'observe' 
   | 'parent_break'
+  | 'play'
+  | 'outing'
   | 'switch_parent';
 
 export interface Parent {
@@ -103,6 +105,23 @@ export interface BabyAppearance {
   outfit: 'marigold' | 'sky' | 'leaf' | 'berry';
 }
 
+/** What the family has done together, beyond feeds and nappies. Everything here is a choice the player made. */
+export interface LifeSoFar {
+  /** Life moment id to the choice made. */
+  moments: Record<string, string>;
+  /** When the last life moment happened, on the care clock. */
+  lastMomentAt?: number;
+  /** Food id to number of tries. */
+  foods: Record<string, number>;
+  /** Things the baby has seen on outings. */
+  seen: string[];
+  outings: number;
+  /** Care day of the first outing. */
+  firstOutingDay?: number;
+  /** Game id to times played. */
+  games: Record<string, number>;
+}
+
 export interface Baby {
   id: string;
   name: string;
@@ -118,6 +137,7 @@ export interface Baby {
   developmentalAgeDays: number;
   personality?: BabyPersonality;
   appearance?: BabyAppearance;
+  life?: LifeSoFar;
 }
 
 /** One row of the compression schedule: until this developmental age, N developmental days pass per real day. */

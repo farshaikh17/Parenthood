@@ -133,6 +133,12 @@ export function describeBaby(baby: Baby, state: BabyState, stage: DevelopmentalS
   const p = ensurePersonality(baby);
   const loud = p.cryIntensity === 'piercing' || p.cryIntensity === 'loud';
   const older = stage !== 'newborn';
+  if (stage === 'sitter' || stage === 'mover') {
+    const up = stage === 'mover';
+    if (state.mood === 'playful') return up ? 'On the go, chattering, looking back to check you are watching.' : 'Sitting up, banging two things together, delighted with the noise.';
+    if (state.mood === 'quiet_alert') return up ? (p.sociability > 0.6 ? 'Holding on to things and holding forth, mostly to you.' : 'Busy with something very small on the floor.') : (p.sociability > 0.6 ? 'Sitting up, watching your face for the next thing.' : 'Sitting up, turning a toy over and over.');
+    if (state.mood === 'fussy') return 'Grizzling, throwing things down, arms half up.';
+  }
   switch (state.mood) {
     case 'sleeping_deep': return older ? 'Sleeping soundly, one arm flung out.' : 'Sleeping soundly, tiny breaths.';
     case 'sleeping_light': return p.sensitivity > 0.6 ? 'Light sleep — twitching at every sound.' : 'Light sleep, the odd whimper and twitch.';

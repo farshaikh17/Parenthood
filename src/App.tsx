@@ -44,10 +44,21 @@ import { KeepsakeDialog } from './components/KeepsakeDialog';
 import { HoldScene } from './components/HoldScene';
 import { Arrival } from './components/Arrival';
 import { ChapterCard } from './components/ChapterCard';
+import { LifeMomentCard } from './components/LifeMomentCard';
+import { OutingScene } from './components/OutingScene';
+import { PlayScene, type Game } from './components/PlayScene';
+import { Birthday } from './components/Birthday';
+import { BookShelf } from './components/BookShelf';
+import { PLACES, type Place } from './content/outings';
+import { liveMoment, nextMoment, type LifeMoment } from './content/moments';
+import { buildLetter, signature } from './simulation/letter';
+import { lifeOf } from './simulation/life';
+import { makeBook, readShelf, withBooks, writeShelf, type ShelfBook } from './simulation/shelf';
+import { weatherAt } from './scene/outside';
 import type { CareMoment } from './scene/Nursery';
 import { collected, keepsakes, type Keepsake } from './scene/keepsakes';
 import { chapterIndex } from './simulation/chapters';
-import { isPictureNote, pictureNote, withPictureNote } from './simulation/notes';
+import { isLifeNote, isPictureNote, pictureNote, withLifeNote, withPictureNote } from './simulation/notes';
 
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { CarersScreen, type Carers } from './screens/CarersScreen';
@@ -109,6 +120,9 @@ function getInitialDataWithCatchup() {
     chapterSeen,
   };
 }
+
+/** Reading storage can throw when the browser blocks it; the shelf is then simply empty. */
+const localStorageOrNone = (): Pick<Storage, 'getItem'> => ({ getItem: key => { try { return localStorage.getItem(key); } catch { return null; } } });
 
 /** How often background tick changes are written when the player does nothing. */
 const TICK_SAVE_INTERVAL_MS = 15_000;
@@ -181,6 +195,11 @@ export default function App() {
   // The baby is in the player's arms, being rocked
   const [holding, setHolding] = useState<{ result: string | null } | null>(null);
   const [arriving, setArriving] = useState(false);
+  const [playing, setPlaying] = useState<Game | null>(null);
+  const [outing, setOuting] = useState<Place | null>(null);
+  const [living, setLiving] = useState<LifeMoment | null>(null);
+  const [birthday, setBirthday] = useState(false);
+  const [shelf, setShelf] = useState<ShelfBook[]>(() => readShelf(localStorageOrNone()));
   const chapterSeen = useRef(initialData.chapterSeen);
   const [newChapter, setNewChapter] = useState<number | null>(null);
   // Short-lived feedback after an action ("what happened after I did it?")
@@ -340,7 +359,7 @@ export default function App() {
   useEffect(() => {
     if (!baby) return;
     const today = getCareDayNumber(baby, settings);
-    const missing = dayLogs.filter(d => d.dayNumber < today && !journalEntries.some(j => j.dayNumber === d.dayNumber && !isPictureNote(j)));
+    const missing = dayLogs.filter(d => d.dayNumber < today && !journalEntries.some(j => j.dayNumber === d.dayNumber && !isPictureNote(j) && !isLifeNote(j)));
     if (missing.length === 0) return;
     const entries = missing.map(d => autoJournalEntry(baby, d.dayNumber, d, baby.birthTimestamp + (d.dayNumber + 1) * 86400000, milestones, events));
     setJournalEntries(prev => [...entries.reverse(), ...prev]);
@@ -494,6 +513,14 @@ export default function App() {
   performRef.current = handlePerformAction;
   const startCare = (actionType: string, params?: any) => {
     if (moment) return;
+    if (actionType === 'play' || actionType === 'outing') {
+      setActiveActionModal(null);
+      setNightAlert(null);
+      setCurrentScreen('dashboard');
+      if (actionType === 'play') setPlaying(params.choice);
+      else setOuting(PLACES.find(p => p.id === params.choice) ?? PLACES[0]);
+      return;
+    }
     soundFx.playCare((actionType === 'feed' && params?.method === 'nursing' ? 'nurse' : actionType) as CareMoment);
     setActiveActionModal(null);
     setFeedback(null);
@@ -512,6 +539,12 @@ export default function App() {
       setNightAlert(null);
       setCurrentScreen('dashboard');
       setHolding({ result: null });
+    } else if (actionType === 'play' && babyState && (babyState.isSleeping || ['active_crying', 'inconsolable'].includes(babyState.mood))) {
+      setFeedback({ text: babyState.isSleeping ? `${baby?.name} is asleep. Play later.` : `${baby?.name} is too upset to play. Something else first.`, tone: 'neutral' });
+    } else if (actionType === 'outing' && babyState && ['active_crying', 'inconsolable'].includes(babyState.mood)) {
+      setFeedback({ text: `${baby?.name} is too upset to go anywhere yet.`, tone: 'neutral' });
+    } else if (actionType === 'outing' && actionRecords.some(a => a.actionType === 'outing' && settings.simulatedTimeMs - a.timestamp < 3 * 3_600_000)) {
+      setFeedback({ text: "You've only just got everyone's coats off. Go out again later.", tone: 'neutral' });
     } else if (needsSheet(actionType)) setActiveActionModal(actionType);
     else startCare(actionType);
   };
@@ -522,7 +555,20 @@ export default function App() {
     setHolding(null);
     if (cot) startCare('put_to_sleep');
   };
-  const covered = Boolean(holding || arriving || newChapter !== null || newPicture || nightAlert);
+  const chooseInLife = (m: LifeMoment, choice: string) => {
+    if (!baby) return '';
+    const activeId = userProfile?.activeParentId || parents[0]?.id || 'parent_primary';
+    const r = liveMoment(baby, parents, activeId, m, choice, settings.simulatedTimeMs);
+    setBaby(r.baby);
+    setParents(r.parents);
+    setJournalEntries(prev => withLifeNote(prev, m, m.choices.find(c => c.id === choice)?.label ?? '', r.after, getCareDayNumber(baby, settings), dayLogs, new Date(settings.simulatedTimeMs).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })));
+    return r.after;
+  };
+  const endBirthday = () => {
+    setBirthday(false);
+    setBaby(prev => prev && { ...prev, life: { ...lifeOf(prev), moments: { ...lifeOf(prev).moments, birthday: 'kept' } } });
+  };
+  const covered = Boolean(holding || arriving || playing || outing || living || birthday || newChapter !== null || newPicture || nightAlert);
 
   // A first of any kind: open its picture once the room is quiet
   useEffect(() => {
@@ -574,7 +620,7 @@ export default function App() {
   };
 
   const handleExportBackup = () => {
-    const content = encodeBackup(snapshot);
+    const content = encodeBackup({ ...snapshot, ...(shelf.length && { shelf }) });
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -587,7 +633,12 @@ export default function App() {
 
   const handleRestoreBackup = (data: AppSavedData) => {
     // No simulation state is updated until the complete file is safely stored.
-    const result = persistRestore(localStorage, data, Date.now());
+    const { shelf: books = [], ...journey } = data;
+    const merged = books.length ? withBooks(shelf, books) : shelf;
+    if (!merged) throw new Error('The shelf is full. Throw a book away before restoring this backup.');
+    if (books.length) writeShelf(localStorage, merged);
+    setShelf(merged);
+    const result = persistRestore(localStorage, journey, Date.now());
     restoredRawRef.current = result.raw;
     restoredUnreadable.current = false;
     setSaveWarning('');
@@ -609,6 +660,7 @@ export default function App() {
     chapterSeen.current = chapterIndex(getDevelopmentalAgeDays(restored.baby!));
     setNewChapter(null);
     setHolding(null);
+    setPlaying(null); setOuting(null); setLiving(null); setBirthday(false);
     setActiveActionModal(null);
     setNightAlert(null);
     setCurrentScreen('dashboard');
@@ -616,11 +668,18 @@ export default function App() {
   };
 
   // Reset Simulation
-  const handleResetSimulation = () => {
+  const handleResetSimulation = (keepBook: boolean) => {
     try {
       if (localStorage.getItem(RESTORE_KEY) !== restoredRawRef.current) {
         setSaveWarning('The saved simulation changed in another tab. Reload before deleting it.');
         return;
+      }
+      if (keepBook && baby) {
+        // The book is safe on the shelf before anything is deleted
+        const next = withBooks(shelf, [makeBook(baby, parents, dayLogs, milestones, journalEntries)]);
+        if (!next) { setSaveWarning('The shelf is full. Throw a book away on the welcome page, or delete this one without keeping it.'); return; }
+        writeShelf(localStorage, next);
+        setShelf(next);
       }
       // Clear legacy copies before the active slot: a reset must not revive the earlier journey.
       resetAppStorage();
@@ -659,6 +718,7 @@ export default function App() {
   const unreadEventsCount = events.filter(e => !e.resolved).length;
   const ageDays = baby ? getDevelopmentalAgeDays(baby) : 0;
   const careDay = baby ? getCareDayNumber(baby, settings) : 0;
+  const birthdayKept = Boolean(baby && lifeOf(baby).moments.birthday);
   const journeyComplete = baby ? isJourneyComplete(baby) : false;
 
   const isMainScreen = isMain(currentScreen);
@@ -697,7 +757,12 @@ export default function App() {
       <main ref={mainRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
           <div className="flex-1 flex flex-col overflow-y-auto">
-            <WelcomeScreen onStart={() => setCurrentScreen('create_baby')} />
+            <WelcomeScreen onStart={() => setCurrentScreen('create_baby')}>
+              <BookShelf books={shelf} onRemove={id => {
+                const next = shelf.filter(b => b.id !== id);
+                try { writeShelf(localStorage, next); setShelf(next); } catch { setSaveWarning('The browser did not allow the book to be removed.'); }
+              }} />
+            </WelcomeScreen>
             <div className="px-4 pb-4">
               <BackupControls onRestore={handleRestoreBackup} />
             </div>
@@ -729,6 +794,8 @@ export default function App() {
             lastCareAt={actionRecords.reduce((t, a) => (a.source === 'autopilot' ? t : Math.max(t, a.timestamp)), 0)}
             moment={moment}
             result={feedback}
+            life={nextMoment(baby, parents, settings.simulatedTimeMs)}
+            onLife={() => { setFeedback(null); setLiving(nextMoment(baby, parents, settings.simulatedTimeMs)); }}
             onCare={requestCare}
             onSwitchActiveParent={handleSwitchActiveParent}
             onResolveEvent={handleResolveEvent}
@@ -796,7 +863,7 @@ export default function App() {
             milestones={milestones}
             journalEntries={journalEntries}
             onKeepGoing={() => setCurrentScreen('dashboard')}
-            onStartAgain={handleResetSimulation}
+            onStartAgain={() => handleResetSimulation(true)}
           />
         )}
 
@@ -804,6 +871,7 @@ export default function App() {
           <SettingsScreen
             settings={settings}
             onUpdateSettings={updateSettings}
+            babyName={baby?.name}
             onResetSimulation={handleResetSimulation}
             backupControls={<BackupControls onRestore={handleRestoreBackup} onExport={handleExportBackup} />}
           />
@@ -812,10 +880,10 @@ export default function App() {
 
       {isMainScreen && journeyComplete && (
         <button
-          onClick={() => setCurrentScreen('journey_report')}
+          onClick={() => (birthdayKept ? setCurrentScreen('journey_report') : setBirthday(true))}
           className="px-4 py-3 text-base font-semibold text-ink bg-lamp hover:bg-lamp-deep text-center w-full"
         >
-          {baby?.name} is six months old. See how it all went.
+          {birthdayKept ? `${baby?.name} is one. See how it all went.` : `It's ${baby?.name}'s birthday.`}
         </button>
       )}
       {isMainScreen && currentScreen !== 'dashboard' && <Disclaimer />}
@@ -854,6 +922,16 @@ export default function App() {
           onSettled={holdCounts} onPutDown={() => endHold(false)} onCot={() => endHold(true)}
         />
       )}
+      {playing && baby && babyState && (
+        <PlayScene baby={baby} babyState={babyState} game={playing} carer={Math.max(0, parents.findIndex(p => p.id === userProfile?.activeParentId))}
+          onDone={r => { setPlaying(null); if (r.rounds > 0) performRef.current('play', r); }} />
+      )}
+      {outing && baby && babyState && (
+        <OutingScene baby={baby} babyState={babyState} place={outing} hour={new Date(settings.simulatedTimeMs).getHours()} weather={weatherAt(settings.simulatedTimeMs)}
+          onDone={seen => { setOuting(null); if (seen) performRef.current('outing', { seen }); }} />
+      )}
+      {living && baby && <LifeMomentCard moment={living} baby={baby} parents={parents} activeId={userProfile?.activeParentId ?? ''} onChoose={c => chooseInLife(living, c)} onClose={() => setLiving(null)} />}
+      {birthday && baby && <Birthday baby={baby} letter={buildLetter(baby, parents, dayLogs, milestones, journalEntries)} from={signature(parents)} onDone={endBirthday} />}
       {newChapter !== null && baby && <ChapterCard baby={baby} index={newChapter} onClose={() => setNewChapter(null)} />}
 
       {newPicture && baby && shownPicture && (
@@ -870,7 +948,7 @@ export default function App() {
       )}
 
       {/* Night alert overlay (M7) */}
-      {nightAlert && !activeActionModal && !moment && !newPicture && !holding && !arriving && newChapter === null && baby && babyState && !babyState.isSleeping && (
+      {nightAlert && !activeActionModal && !moment && !newPicture && !holding && !arriving && !playing && !outing && !living && !birthday && newChapter === null && baby && babyState && !babyState.isSleeping && (
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}

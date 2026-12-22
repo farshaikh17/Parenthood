@@ -17,7 +17,7 @@ interface EventHistoryScreenProps {
 const ACTION_LABELS: Record<string, string> = {
   feed: 'Milk', feed_solids: 'Solid food', burp: 'Burp', change_diaper: 'Nappy', cuddle: 'Cuddle',
   rock: 'Rocking', put_to_sleep: 'Down in the cot', tummy_time: 'Tummy time', bathe: 'Bath',
-  observe: 'A closer look', parent_break: 'Break',
+  observe: 'A closer look', parent_break: 'Break', play: 'Playing', outing: 'A walk',
 };
 const actionLabel = (type: string) => ACTION_LABELS[type] ?? type.replace(/_/g, ' ');
 

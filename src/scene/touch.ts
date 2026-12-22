@@ -45,11 +45,12 @@ export function answerTouch(zone: TouchZone, name: string, s: BabyState, stage: 
       if (s.isSleeping) return a('Fast asleep, and the fingers still close round yours.', 'grip');
       if (s.sleepiness > 62) return a(`${name} takes your finger, then loses hold of it. Heavy hands.`, 'grip');
       if (crying) return a(`${name} grips your finger hard and doesn't let go.`, 'grip');
-      return stage === 'infant_4_6mo' ? a(`${name} takes your finger and pulls it in for a taste.`, 'grip', 'coo') : a(`A whole hand closes round one finger, and holds on.`, 'grip', 'coo');
+      if (stage === 'mover') return a(`${name} takes your finger and pulls. Up. Now.`, 'grip', 'coo');
+      return stage === 'infant_4_6mo' || stage === 'sitter' ? a(`${name} takes your finger and pulls it in for a taste.`, 'grip', 'coo') : a(`A whole hand closes round one finger, and holds on.`, 'grip', 'coo');
     case 'foot':
       if (s.isSleeping) return a('The toes curl, then uncurl.', 'soft');
       if (upset) return a(`${name} kicks your hand away. Not now.`, 'kick', 'grizzle');
-      if (stage === 'infant_4_6mo') return a(`${name} laughs out loud. Do it again.`, 'kick', 'giggle');
+      if (stage !== 'newborn' && stage !== 'social_infant') return a(`${name} laughs out loud. Do it again.`, 'kick', 'giggle');
       if (stage === 'social_infant') return a(`${name} kicks and beams at you.`, 'kick', 'coo');
       return a('The toes fan right out, then curl in.', 'kick');
   }

@@ -23,15 +23,24 @@ interface BabyFigureProps {
   bundled?: boolean;
   /** The player's last touch, while the baby is still answering it. */
   touch?: Touch | null;
+  pose?: Pose;
+  /** An expression that overrides the mood, for games. */
+  face?: Face | null;
 }
 
-export const sizeAt = (stage: DevelopmentalStage) => (stage === 'newborn' ? 0.88 : stage === 'social_infant' ? 0.95 : 1.01);
+export type Pose = 'lie' | 'sit' | 'stand';
+export type Face = 'smile' | 'tongue' | 'ooh' | 'away';
+/** How a baby of this age spends their time awake on the mat. */
+export const poseFor = (stage: DevelopmentalStage, mood: BabyMood): Pose =>
+  stage === 'mover' && mood === 'playful' ? 'stand' : stage === 'mover' || stage === 'sitter' ? 'sit' : 'lie';
+
+export const sizeAt = (stage: DevelopmentalStage) => (stage === 'newborn' ? 0.88 : stage === 'social_infant' ? 0.95 : stage === 'infant_4_6mo' ? 1.01 : stage === 'sitter' ? 1.05 : 1.09);
 
 /**
  * The baby, lying on their back and seen from above. Origin is the chest.
  * Roughly 150 wide and 220 tall before scaling.
  */
-export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues = NO_CUES, feeding = false, still = false, bundled = false, touch = null }) => {
+export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues = NO_CUES, feeding = false, still = false, bundled = false, touch = null, pose = 'lie', face = null }) => {
   const skin = SKIN_TONES[look.skin], hair = HAIR_COLOURS[look.hairColour].fill, suit = OUTFITS[look.outfit];
   const asleep = mood === 'sleeping_deep' || mood === 'sleeping_light';
   const crying = !feeding && (mood === 'active_crying' || mood === 'inconsolable');
@@ -39,6 +48,8 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
   const happy = mood === 'playful' && !feeding;
   const drowsy = mood === 'drowsy' || cues.rubbingEyes;
   const older = stage !== 'newborn';
+  const teeth = stage === 'mover' ? 4 : stage === 'sitter' ? 1 : 0;
+  const upright = pose !== 'lie' && !asleep && !bundled;
   const size = sizeAt(stage);
   const touched = (zone: Touch['zone'], cls: string) => (touch?.zone === zone && !still ? cls : undefined);
   const a = (name: string) => (still ? undefined : name);
@@ -75,10 +86,24 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
     );
   };
 
+  // Sitting: legs out in front, soles towards us. Standing: weight on both feet, arms out for balance.
+  const uprightLeg = (side: 1 | -1) => {
+    const d = pose === 'sit' ? 'M-20,56 Q-60,54 -52,82' : 'M-14,60 Q-21,80 -18,100', foot = pose === 'sit' ? [-50, 91] : [-22, 108];
+    return (
+      <g className={a((crying || happy) && pose === 'sit' ? (side === 1 ? 'baby-kick' : 'baby-kick baby-late') : '')} style={{ transformOrigin: `${side * 18}px 58px` }}>
+        <path d={side === -1 ? d : flip(d)} fill="none" stroke={skin.shade} strokeWidth="23" strokeLinecap="round" /><path d={side === -1 ? d : flip(d)} fill="none" stroke={skin.base} strokeWidth="20" strokeLinecap="round" />
+        {pose === 'sit'
+          ? <><ellipse cx={side * -foot[0]} cy={foot[1]} rx="12.5" ry="16" fill={skin.base} stroke={skin.shade} strokeWidth="1.8" />{[-7, -2.5, 2, 6.5].map((x, i) => <circle key={x} cx={side * -foot[0] + x} cy={foot[1] - 14 + Math.abs(i - 1.2) * 1.6} r="3" fill={skin.base} stroke={skin.shade} strokeWidth="1.2" />)}</>
+          : <ellipse cx={side * -foot[0]} cy={foot[1]} rx="15" ry="8.5" fill={skin.base} />}
+      </g>
+    );
+  };
+
   return (
     <g transform={`scale(${size})`}>
+      {upright && <ellipse cx="0" cy={pose === 'sit' ? 98 : 114} rx={pose === 'sit' ? 76 : 52} ry="13" fill="#3a2436" opacity=".16" />}
       <g key={touch?.key} className={touch?.zone === 'tummy' ? 'touch-press' : touch?.zone === 'foot' && touch.reaction === 'kick' && happy ? 'touch-wriggle' : undefined} style={{ transformOrigin: '0px 40px' }}>
-      <g className={a(asleep ? 'baby-breathe-slow' : crying ? 'baby-sob' : 'baby-breathe')} style={{ transformOrigin: '0px 60px' }}>
+      <g className={a(pose === 'stand' && upright ? 'baby-wobble' : asleep ? 'baby-breathe-slow' : crying ? 'baby-sob' : 'baby-breathe')} style={{ transformOrigin: pose === 'stand' ? '0px 110px' : '0px 60px' }}>
         {bundled ? (
           <path d="M-34,-8 Q0,-22 34,-8 Q58,34 40,104 Q0,132 -40,104 Q-58,34 -34,-8Z" fill={suit.base} />
         ) : asleep ? (
@@ -92,7 +117,8 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
           </>
         ) : (
           <>
-            {leg(-1)}<g className={touched('foot', 'touch-kick')} style={{ transformOrigin: '15px 62px' }}>{leg(1)}</g>
+            {!upright && <>{leg(-1)}<g className={touched('foot', 'touch-kick')} style={{ transformOrigin: '15px 62px' }}>{leg(1)}</g></>}
+            {pose === 'stand' && upright && <>{uprightLeg(-1)}{uprightLeg(1)}</>}
             {/* Nappy: swells and sags when it's heavy */}
             <path d={cues.heavyNappy ? 'M-31,50 Q0,40 31,50 Q40,84 16,92 Q0,98 -16,92 Q-40,84 -31,50Z' : 'M-28,50 Q0,42 28,50 Q31,72 13,77 Q0,80 -13,77 Q-31,72 -28,50Z'} fill="#fffaf2" />
             {cues.heavyNappy && <path d="M-18,82 Q0,90 18,82" stroke="#d9c58e" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".8" />}
@@ -101,12 +127,13 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
             <path d="M-27,2 Q-30,-6 -16,-7 L16,-7 Q30,-6 27,2 Q36,30 31,54 Q24,64 0,64 Q-24,64 -31,54 Q-36,30 -27,2Z" fill={suit.base} />
             <path d="M-31,53 Q0,68 31,53" stroke={suit.shade} strokeWidth="3" fill="none" />
             <circle cx="0" cy="18" r="2.6" fill={suit.shade} /><circle cx="0" cy="34" r="2.6" fill={suit.shade} />
+            {pose === 'sit' && upright && <>{uprightLeg(-1)}<g className={touched('foot', 'touch-kick')} style={{ transformOrigin: '18px 58px' }}>{uprightLeg(1)}</g></>}
           </>
         )}
 
         <g className={touched('cheek', touch?.reaction === 'turn' ? 'touch-turn' : 'touch-nuzzle')} style={{ transformOrigin: '0px -6px' }}>
         <g className={a(cues.rooting && !crying && !feeding ? 'baby-root' : asleep ? '' : crying ? 'baby-shake' : 'baby-look')} style={{ transformOrigin: '0px -6px' }}>
-          <Head {...{ skin, hair, look, asleep, crying, fussy, happy, drowsy, older, mood, cues, feeding, still }} />
+          <Head {...{ skin, hair, look, asleep, crying, fussy, happy, drowsy, older, mood, cues, feeding, still, teeth, face }} />
         </g>
         </g>
 
@@ -140,10 +167,13 @@ export const TummyFigure: React.FC<{ look: BabyAppearance; stage: DevelopmentalS
   );
 };
 
+/** Two at the bottom come first, usually. */
+const Teeth: React.FC<{ n: number }> = ({ n }) => <g fill="#fffdf6"><rect x={n === 1 ? -2.5 : -5} y="-9.5" width="4.8" height="4.6" rx="1.4" />{n > 1 && <><rect x="0.4" y="-9.5" width="4.8" height="4.6" rx="1.4" /><rect x="-5" y="-18.2" width="4.8" height="4.6" rx="1.4" /><rect x="0.4" y="-18.2" width="4.8" height="4.6" rx="1.4" /></>}</g>;
+
 const Head: React.FC<{
   skin: (typeof SKIN_TONES)[keyof typeof SKIN_TONES]; hair: string; look: BabyAppearance; mood: BabyMood; cues: Cues;
-  asleep: boolean; crying: boolean; fussy: boolean; happy: boolean; drowsy: boolean; older: boolean; feeding: boolean; still: boolean;
-}> = ({ skin, hair, look, asleep, crying, fussy, happy, drowsy, older, mood, cues, feeding, still }) => {
+  asleep: boolean; crying: boolean; fussy: boolean; happy: boolean; drowsy: boolean; older: boolean; feeding: boolean; still: boolean; teeth?: number; face?: Face | null;
+}> = ({ skin, hair, look, asleep, crying, fussy, happy, drowsy, older, mood, cues, feeding, still, teeth = 0, face = null }) => {
   const eyeY = -42, ex = 19;
   const line = { fill: 'none', stroke: INK, strokeWidth: 3.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const red = crying ? 0.75 : fussy ? 0.5 : 0.32;
@@ -192,12 +222,16 @@ const Head: React.FC<{
       {cues.snuffly && <circle cx="0" cy="-30" r="6" fill="#d9554c" opacity=".35" />}
 
       {/* Mouth */}
-      {feeding ? <circle cx="0" cy="-15" r="5" fill="#8d3042" />
+      {face === 'tongue' ? <><path d="M-13,-19 Q0,-14 13,-19 Q10,-8 0,-8 Q-10,-8 -13,-19Z" fill="#8d3042" /><path d="M-6,-13 h12 v8 a6,6 0 0 1 -12,0Z" fill="#f08c9b" /></>
+        : face === 'ooh' ? <ellipse cx="0" cy="-13" rx="6.5" ry="8" fill="#8d3042" />
+        : face === 'smile' ? <><path d="M-14,-20 Q0,-15 14,-20 Q12,-4 0,-4 Q-12,-4 -14,-20Z" fill="#8d3042" />{teeth > 0 && <Teeth n={teeth} />}</>
+        : face === 'away' ? <path d="M-5,-14 h10" {...line} strokeWidth="3" />
+        : feeding ? <circle cx="0" cy="-15" r="5" fill="#8d3042" />
         : crying ? <g className={still ? undefined : 'baby-wail'} style={{ transformOrigin: '0px -16px' }}><path d="M-15,-20 Q0,-27 15,-20 Q15,-4 0,-4 Q-15,-4 -15,-20Z" fill="#7c2438" /><path d="M-9,-8 Q0,-14 9,-8 Q0,-3 -9,-8Z" fill="#e8798a" /></g>
         : cues.rooting ? <ellipse cx="-3" cy="-15" rx="6" ry="6.5" fill="#8d3042" />
         : asleep ? <path d="M-4,-15 q4,3 8,0" {...line} strokeWidth="2.8" />
         : fussy ? <path d="M-9,-12 q4.5,-6 9,-1 q4.5,-5 9,1" {...line} strokeWidth="3" />
-        : happy && older ? <><path d="M-13,-20 Q0,-15 13,-20 Q11,-5 0,-5 Q-11,-5 -13,-20Z" fill="#8d3042" /><path d="M-7,-8 Q0,-12 7,-8 Q0,-4 -7,-8Z" fill="#f08c9b" /></>
+        : happy && older ? <><path d="M-13,-20 Q0,-15 13,-20 Q11,-5 0,-5 Q-11,-5 -13,-20Z" fill="#8d3042" /><path d="M-7,-8 Q0,-12 7,-8 Q0,-4 -7,-8Z" fill="#f08c9b" />{teeth > 0 && <Teeth n={teeth} />}</>
         : happy ? <path d="M-8,-18 Q0,-9 8,-18" {...line} />
         : drowsy || mood === 'drowsy' ? <ellipse cx="0" cy="-14" rx="5" ry="6" fill="#8d3042" />
         : <path d="M-6,-16 q6,4 12,0" {...line} strokeWidth="3" />}

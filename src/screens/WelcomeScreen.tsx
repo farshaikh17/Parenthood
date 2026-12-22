@@ -9,7 +9,7 @@ import { randomAppearance } from '../scene/appearance';
 
 const CALM = { rooting: false, lipSmacking: false, kneesUp: false, heavyNappy: false, rubbingEyes: false, snuffly: false };
 
-export const WelcomeScreen: React.FC<{ onStart: () => void }> = ({ onStart }) => {
+export const WelcomeScreen: React.FC<{ onStart: () => void; children?: React.ReactNode }> = ({ onStart, children }) => {
   const [look] = useState(randomAppearance);
   const [hour] = useState(() => new Date().getHours() + new Date().getMinutes() / 60);
   const [awake, setAwake] = useState(false);
@@ -24,9 +24,10 @@ export const WelcomeScreen: React.FC<{ onStart: () => void }> = ({ onStart }) =>
         <h1 className="text-4xl sm:text-5xl font-bold leading-[1.05]">Parenthood</h1>
         <p className="font-story text-xl leading-snug">A baby is about to need you, and they can't tell you why.</p>
         <p className="text-base leading-relaxed text-stone-300">
-          Watch, guess, try something, get it wrong, get to know them. Six months of a simulated baby's life in about six weeks of yours, a few minutes at a time.
+          Watch, guess, try something, get it wrong, get to know them. A simulated baby's whole first year in about ten weeks of yours, a few minutes at a time.
         </p>
         <button type="button" onClick={onStart} className="w-full min-h-14 px-6 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-xl font-bold">Meet your baby</button>
+        {children}
         <p className="text-sm leading-relaxed text-stone-300">
           Free, private and saved only on this device. Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
           <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-100">Privacy &amp; support</a>

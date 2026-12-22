@@ -40,13 +40,13 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Production journey / offline regression', () => {
   const temperaments: TemperamentType[] = ['easygoing', 'sensitive', 'active', 'intense', 'cautious'];
-  it.each(temperaments)('completes 45 care days from a saved journey, realistic and hardcore: %s', temperament => {
+  it.each(temperaments)('completes 75 care days from a saved journey, realistic and hardcore: %s', temperament => {
     for (const hardcore of [false, true]) {
       vi.spyOn(Math, 'random').mockImplementation(seededRandom(20261209 + temperaments.indexOf(temperament)));
       mockStorage();
       let state = input(temperament, hardcore);
       saveAppData(state);
-      for (let day = 1; day <= 45; day++) {
+      for (let day = 1; day <= 75; day++) {
         const before = loadSavedAppData();
         expect(before.baby).toEqual(state.baby);
         expect(before.babyState).toEqual(state.babyState);
@@ -88,7 +88,7 @@ describe('Production journey / offline regression', () => {
       expect(saved.dayLogs.reduce((n, d) => n + d.autopilotActions, 0)).toBeGreaterThan(MAX_ACTIONS);
       expect(new Set(saved.dayLogs.map(d => d.dayNumber)).size).toBe(saved.dayLogs.length);
     }
-  }, 15_000);
+  }, 40_000);
 
   it('reports a refused legacy save instead of claiming it was stored', () => {
     const local = mockStorage();
@@ -103,16 +103,16 @@ describe('Production journey / offline regression', () => {
     expect([...local.entries()]).toEqual(before);
   });
 
-  it('skips old details across a 60-day gap but advances both clocks; pause and wall-clock rollback never advance', () => {
+  it('skips old details across a 90-day gap but advances both clocks; pause and wall-clock rollback never advance', () => {
     vi.spyOn(Math, 'random').mockImplementation(seededRandom(42));
     const origin = input();
-    const result = runAwayCatchup(origin, START + 60 * DAY);
+    const result = runAwayCatchup(origin, START + 90 * DAY);
     expect(result.processedSimMs).toBe(DAY);
-    expect(result.settings.simulatedTimeMs).toBe(START + 60 * DAY);
-    expect(result.baby.developmentalAgeDays).toBe(212);
-    expect(result.dayLogs.every(d => d.dayNumber >= 59)).toBe(true);
+    expect(result.settings.simulatedTimeMs).toBe(START + 90 * DAY);
+    expect(result.baby.developmentalAgeDays).toBe(395);
+    expect(result.dayLogs.every(d => d.dayNumber >= 89)).toBe(true);
     expect(runAwayCatchup(result, START + 30 * DAY).processedSimMs).toBe(0);
-    expect(runAwayCatchup({ ...result, settings: { ...result.settings, isPaused: true } }, START + 65 * DAY).processedSimMs).toBe(0);
+    expect(runAwayCatchup({ ...result, settings: { ...result.settings, isPaused: true } }, START + 95 * DAY).processedSimMs).toBe(0);
   });
 
   it('reports ongoing illness accurately and resolves it only at the recovery tick', () => {

@@ -5,6 +5,10 @@
 
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { FOODS, verdict, type Verdict } from '../content/foods';
+import { lifeOf } from '../simulation/life';
+import { placesFor } from './OutingScene';
+import { GAMES } from './PlayScene';
 import { Baby, BabyState, UnitSystem } from '../types';
 import { feedSliderConfig, feedSliderValue, formatVolume } from '../utils/units';
 import { getDevelopmentalAgeDays } from '../simulation/clock';
@@ -12,7 +16,7 @@ import { SELF_CARE_NOTE } from '../content/copy';
 import { EducationalCard } from './EducationalCard';
 
 /** Only care with a real choice in it opens a sheet. Everything else happens straight away. */
-export const needsSheet = (actionType: string) => ['feed', 'feed_solids', 'parent_break'].includes(actionType);
+export const needsSheet = (actionType: string) => ['feed', 'feed_solids', 'parent_break', 'play', 'outing'].includes(actionType);
 
 /** A typical simulated bottle for the baby's age, in ml. Not feeding advice. */
 export const usualBottleMl = (ageDays: number) => (ageDays < 7 ? 60 : ageDays < 30 ? 90 : ageDays < 90 ? 120 : 150);
@@ -22,12 +26,7 @@ const NURSING = [
   { id: 'usual', label: 'The usual', ml: 90 },
   { id: 'long', label: 'A long one', ml: 130 },
 ];
-const FOODS = [
-  { label: 'Sweet potato', value: 'sweet potato puree', colour: '#e8762c' },
-  { label: 'Carrot', value: 'carrot puree', colour: '#f39a35' },
-  { label: 'Avocado', value: 'smooth avocado', colour: '#8db75a' },
-  { label: 'Baby cereal', value: 'iron-fortified cereal', colour: '#e3c48f' },
-];
+const VERDICTS: Record<Verdict, string> = { new: 'Not tried yet', unsure: 'Still deciding', likes: 'Won over', loves: 'A favourite' };
 
 interface CareSheetProps {
   actionType: string | null;
@@ -49,7 +48,7 @@ export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyStat
   // In ml, so a change of units can't change the feed. Null follows the usual amount for the baby's age.
   const [bottleMl, setBottleMl] = useState<number | null>(null);
   const [nursing, setNursing] = useState('usual');
-  const [food, setFood] = useState(FOODS[0].value);
+  const [food, setFood] = useState(FOODS[0].id);
   const open = actionType !== null;
 
   useLayoutEffect(() => {
@@ -66,7 +65,9 @@ export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyStat
 
   if (!actionType) return null;
   const amount = feedSliderValue(bottleMl ?? usual, unitSystem), amountMl = slider.toMl(amount), amountText = formatVolume(amountMl, unitSystem);
-  const heading = actionType === 'feed' ? `Feed ${baby.name}` : actionType === 'feed_solids' ? 'A first taste' : 'Ten minutes for you';
+  const ageDays = getDevelopmentalAgeDays(baby);
+  const picked = FOODS.find(f => f.id === food) ?? FOODS[0];
+  const heading = actionType === 'feed' ? `Feed ${baby.name}` : actionType === 'feed_solids' ? (Object.keys(lifeOf(baby).foods).length ? "What's for lunch?" : 'A first taste') : actionType === 'play' ? `Play with ${baby.name}` : actionType === 'outing' ? 'Where to?' : 'Ten minutes for you';
   const go = 'w-full min-h-13 px-5 py-3 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-lg font-bold';
 
   return (
@@ -119,14 +120,32 @@ export const CareSheet: React.FC<CareSheetProps> = ({ actionType, baby, babyStat
           <>
             <p className="text-base leading-relaxed text-stone-300">Small tastes alongside milk. With a real baby this starts at around 6 months, and your health visitor or doctor can help you decide when.</p>
             <div className="grid grid-cols-2 gap-2" role="group" aria-label="Food">
-              {FOODS.map(f => (
-                <button key={f.value} type="button" aria-pressed={food === f.value} onClick={() => setFood(f.value)} className={`${choice(food === f.value)} flex items-center gap-2.5 text-left`}>
-                  <span aria-hidden="true" className="w-6 h-6 shrink-0 rounded-full" style={{ background: f.colour }} />{f.label}
+              {FOODS.filter(f => ageDays >= f.from).map(f => (
+                <button key={f.id} type="button" aria-pressed={food === f.id} onClick={() => setFood(f.id)} className={`${choice(food === f.id)} flex items-center gap-2.5 text-left`}>
+                  <span aria-hidden="true" className="w-6 h-6 shrink-0 rounded-full" style={{ background: f.colour }} />
+                  <span className="min-w-0 leading-tight">{f.label}<span className="block text-sm font-normal">{VERDICTS[verdict(baby, f.id)]}</span></span>
                 </button>
               ))}
             </div>
-            <button type="button" className={go} onClick={() => onStart('feed_solids', { foodType: food })}>Offer a spoonful</button>
+            {picked.care && <p className="text-base leading-relaxed text-stone-300">{picked.care}</p>}
+            <button type="button" className={go} onClick={() => onStart('feed_solids', { foodId: picked.id, foodType: picked.label.toLowerCase() })}>Offer a spoonful</button>
           </>
+        )}
+
+        {(actionType === 'play' || actionType === 'outing') && (
+          <ul className="space-y-2.5">
+            {(actionType === 'play' ? GAMES.filter(g => ageDays >= g.from) : placesFor(ageDays)).map(o => {
+              const seen = 'sights' in o ? o.sights.filter(s => lifeOf(baby).seen.includes(s.id)).length : 0;
+              return (
+                <li key={o.id}>
+                  <button type="button" onClick={() => onStart(actionType, { choice: o.id })} className="w-full min-h-16 px-5 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 text-left">
+                    <span className="block font-story text-xl font-bold leading-tight">{o.label}</span>
+                    <span className="block mt-0.5 text-base text-stone-300">{o.note}{'sights' in o && seen > 0 ? ` ${seen} of ${o.sights.length} things seen.` : ''}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
 
         {actionType === 'parent_break' && (

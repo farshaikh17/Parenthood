@@ -5,7 +5,8 @@
 
 import React, { useEffect, useRef } from 'react';
 import { BabyAppearance, BabyMood, DevelopmentalStage } from '../types';
-import { BabyFigure, TummyFigure } from './BabyFigure';
+import { BabyFigure, poseFor, TummyFigure, type Pose } from './BabyFigure';
+import { ToyArt } from './SightArt';
 import { SKIN_TONES } from './appearance';
 import { Cues } from './cues';
 import { KeepsakeArt } from './KeepsakeArt';
@@ -43,6 +44,8 @@ interface NurseryProps {
   /** The cat has just been noticed. */
   catLooking?: boolean;
   musicBox?: boolean;
+  /** The soft toy that lives on the rug. Never in the cot. */
+  toy?: string;
   /** Rocked by the player instead of by itself. Reads --sway from the element around it. */
   handRocked?: boolean;
   /** For tall, full-screen views: the baby sits in the middle, not at the bottom. */
@@ -53,7 +56,8 @@ interface NurseryProps {
 export const lampByDefault = (hour: number) => ['night', 'dusk'].includes(lightAt(hour));
 export const isAsleep = (mood: BabyMood) => mood === 'sleeping_deep' || mood === 'sleeping_light';
 /** Where the baby lies when nobody is holding them, in the room's own units. */
-export const babyPlace = (inCot: boolean) => (inCot ? { x: 200, y: 290, scale: 0.95 } : { x: 200, y: 296, scale: 1.14 });
+export const babyPlace = (inCot: boolean, pose: Pose = 'lie') =>
+  inCot ? { x: 200, y: 290, scale: 0.95 } : pose === 'stand' ? { x: 200, y: 276, scale: 1 } : pose === 'sit' ? { x: 200, y: 284, scale: 1.06 } : { x: 200, y: 296, scale: 1.14 };
 
 export const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', rib: '#3e70ac' }];
 
@@ -61,7 +65,7 @@ export const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', 
  * The baby's room. Draws past its own frame on every side, so it fills any shape of
  * container without stretching or cropping the baby.
  */
-export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, handRocked = false, centred = false }) => {
+export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, toy, handRocked = false, centred = false }) => {
   const id = React.useId().replace(/:/g, '');
   const light = lightAt(hour), c = LIGHTS[light];
   const dark = light === 'night';
@@ -90,7 +94,8 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
     window.addEventListener('pointerdown', look, { passive: true });
     return () => { window.removeEventListener('pointermove', look); window.removeEventListener('pointerdown', look); };
   }, []);
-  const place = babyPlace(inCot);
+  const pose = !inCot && (!moment || moment === 'observe' || moment === 'feed_solids') ? poseFor(stage, mood) : 'lie';
+  const place = babyPlace(inCot, pose);
   const grey = weather !== 'clear';
 
   return (
@@ -166,7 +171,7 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
       {/* Rug, and the cot when it's time to sleep. The cot stays bare. */}
       <ellipse cx="200" cy="322" rx="176" ry="92" fill={c.rug2} />
       <ellipse cx="200" cy="322" rx="160" ry="80" fill={c.rug} />
-      {!inCot && (
+      {!inCot && pose === 'lie' && (
         <g>
           {/* A play mat seen from above, so it's clear the baby is lying on it */}
           <rect x="76" y="172" width="248" height="246" rx="34" fill={c.mat[0]} />
@@ -182,7 +187,9 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
         </g>
       )}
       {!inCot && !held && stage !== 'newborn' && <g><circle cx="66" cy="352" r="17" fill="#ee8fa5" /><path d="M50,346 Q66,336 82,346" stroke="#fff6e6" strokeWidth="4" fill="none" /></g>}
-      {!inCot && !held && stage === 'infant_4_6mo' && <g><rect x="312" y="338" width="30" height="30" rx="5" fill="#7db7e8" /><rect x="326" y="312" width="27" height="27" rx="5" fill="#f7c255" /></g>}
+      {!inCot && !held && stage !== 'newborn' && stage !== 'social_infant' && <g><rect x="312" y="338" width="30" height="30" rx="5" fill="#7db7e8" /><rect x="326" y="312" width="27" height="27" rx="5" fill="#f7c255" /></g>}
+
+      {!held && toy && <g transform={inCot ? 'translate(352 330) scale(.8)' : 'translate(364 280) scale(.8)'}><ToyArt kind={toy} /></g>}
 
       {held && (
         <g className="room-fade">
@@ -196,7 +203,7 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
         <g transform={held ? 'translate(200 232) rotate(-7) scale(1.75)' : moment === 'tummy_time' ? 'translate(200 316) scale(1.02)' : `translate(${place.x} ${place.y}) scale(${place.scale})`}>
           {moment === 'tummy_time'
             ? <TummyFigure look={look} stage={stage} />
-            : <BabyFigure look={look} mood={inCot && !asleep ? 'drowsy' : mood} stage={stage} cues={cues} feeding={eating} bundled={held} touch={moment ? null : touch} />}
+            : <BabyFigure look={look} mood={inCot && !asleep ? 'drowsy' : mood} stage={stage} cues={cues} feeding={eating} bundled={held} pose={pose} touch={moment ? null : touch} />}
         </g>
         {held && (
           <g fill="none" strokeLinecap="round">

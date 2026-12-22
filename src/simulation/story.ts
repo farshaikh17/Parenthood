@@ -27,7 +27,7 @@ export function buildFactualStory(r: JourneyReport): string[] {
   if (r.challenges.length) p.push(`What was hard — ${r.challenges.join(' ')}`);
   if (r.patterns.length) p.push(`Patterns in this simulation — ${r.patterns.join(' ')}`);
   p.push(
-    'None of this is a grade. The simulation compressed six months into weeks and left out most of what makes real ' +
+    'None of this is a grade. The simulation compressed a year into weeks and left out most of what makes real ' +
     'babies hard and wonderful. What it can show is how it felt to be needed at 3 am, to hand over, to come back. ' +
     'Real babies vary, and so do real parents.'
   );
