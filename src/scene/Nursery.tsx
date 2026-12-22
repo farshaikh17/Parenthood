@@ -36,6 +36,8 @@ interface NurseryProps {
   /** Newest last. The last five hang on the wall. */
   pictures?: string[];
   carer?: number;
+  /** The other parent has the baby, so the mat is empty. */
+  babyAway?: boolean;
   className?: string;
   touch?: Touch | null;
   /** Overrides the lamp; by default it comes on at dusk. */
@@ -75,7 +77,7 @@ export const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', 
  * The baby's room. Draws past its own frame on every side, so it fills any shape of
  * container without stretching or cropping the baby.
  */
-export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, toy, season = 'summer', room = PLAIN_ROOM, sibling = null, siblingWaving = false, sill = [], handRocked = false, centred = false }) => {
+export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, toy, season = 'summer', room = PLAIN_ROOM, sibling = null, siblingWaving = false, sill = [], handRocked = false, centred = false, babyAway = false }) => {
   const id = React.useId().replace(/:/g, '');
   const light = lightAt(hour), paper = WALLS[room.wall], rug = RUGS[room.rug];
   const c = { ...LIGHTS[light], ...(room.wall !== 'mint' && { wall: inLight(paper.base, light), stripe: inLight(paper.mark, light) }), ...(room.rug !== 'cream' && { rug: inLight(rug.base, light), rug2: inLight(rug.edge, light) }) };
@@ -230,11 +232,11 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
       )}
 
       <g className={held ? (handRocked ? 'room-sway' : 'room-rock') : moment === 'observe' ? 'room-lean-in' : undefined} style={{ transformOrigin: held ? '200px 520px' : '200px 260px' }}>
-        <g transform={held ? 'translate(200 232) rotate(-7) scale(1.75)' : moment === 'tummy_time' ? 'translate(200 316) scale(1.02)' : `translate(${place.x} ${place.y}) scale(${place.scale})`}>
+        {!babyAway && <g transform={held ? 'translate(200 232) rotate(-7) scale(1.75)' : moment === 'tummy_time' ? 'translate(200 316) scale(1.02)' : `translate(${place.x} ${place.y}) scale(${place.scale})`}>
           {moment === 'tummy_time'
             ? <TummyFigure look={look} stage={stage} />
             : <BabyFigure look={look} mood={inCot && !asleep ? 'drowsy' : mood} stage={stage} cues={cues} feeding={eating} bundled={held} pose={pose} touch={moment ? null : touch} />}
-        </g>
+        </g>}
         {held && (
           <g fill="none" strokeLinecap="round">
             <path d="M-260,470 Q60,420 268,372" stroke={jumper.rib} strokeWidth="104" /><path d="M-260,462 Q60,412 262,366" stroke={jumper.base} strokeWidth="92" />

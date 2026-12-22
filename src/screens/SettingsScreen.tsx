@@ -19,6 +19,8 @@ interface SettingsScreenProps {
   onResetSimulation: (keepBook: boolean) => void;
   backupControls?: React.ReactNode;
   tellUs?: React.ReactNode;
+  together?: React.ReactNode;
+  shared?: boolean;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -29,6 +31,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onResetSimulation,
   backupControls,
   tellUs,
+  together,
+  shared = false,
 }) => {
   const [installTick, setInstallTick] = useState(0);
   useEffect(() => onInstallAvailabilityChange(() => setInstallTick(t => t + 1)), []);
@@ -63,10 +67,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </Section>
       )}
 
+      {together}
       {backupControls}
       {tellUs}
 
-      <Toggle id="testing-tools-toggle" label="Testing tools" note="Speed and pause controls for trying things out. Faster days make the book and reports less realistic." checked={settings.developerMode} onChange={developerMode => onUpdateSettings({ developerMode })} />
+      {!shared && <Toggle id="testing-tools-toggle" label="Testing tools" note="Speed and pause controls for trying things out. Faster days make the book and reports less realistic." checked={settings.developerMode} onChange={developerMode => onUpdateSettings({ developerMode })} />}
       {settings.developerMode && (
         <Choices label="Simulation speed" value={settings.isPaused ? null : settings.timeSpeed} onPick={timeSpeed => onUpdateSettings({ timeSpeed, isPaused: false })} options={[{ key: 1, label: 'Real time' }, { key: 60, label: '60 times' }, { key: 300, label: '300 times' }]} />
       )}

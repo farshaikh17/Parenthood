@@ -24,6 +24,14 @@ import { notNow } from './simulation/pacing';
 import { firstDay, firstKey, FirstKind } from './simulation/firstDay';
 import { download, reminderFile } from './utils/reminder';
 import { TellUs } from './components/TellUs';
+import { flushSync } from 'react-dom';
+import { Together } from './components/Together';
+import { JoinScreen } from './screens/JoinScreen';
+import { SharedLink, type LinkStatus, type Said } from './share/link';
+import { theyDid } from './share/merge';
+import { newSecret } from './share/secret';
+import { clearShare, readBase, readShare, TOGETHER_SOCKET, TOGETHER_URL, writeShare, type Share } from './share/store';
+import { busyWith, elsewhere } from './share/words';
 import { runAwayCatchup } from './simulation/autopilot';
 import { formatDevelopmentalAge, getCareDayNumber, getDevelopmentalAgeDays, isJourneyComplete } from './simulation/clock';
 import { autoJournalEntry } from './simulation/report';
@@ -95,6 +103,8 @@ function getInitialDataWithCatchup() {
   // Taken before the catch-up, so a first that happened while away still gets its moment
   const picturesSeen = collected(keepsakes(loaded.baby, loaded.dayLogs, loaded.milestones)).map(k => k.id);
   const chapterSeen = chapterIndex(getDevelopmentalAgeDays(loaded.baby));
+  // With two phones, ask first: the other parent may have been here all along
+  if (sharedAtStart()) return { ...loaded, restoredRaw, restoreWarning, picturesSeen, chapterSeen };
   const now = Date.now();
   const result = runAwayCatchup(
     {
@@ -130,6 +140,17 @@ function getInitialDataWithCatchup() {
 /** Reading storage can throw when the browser blocks it; the shelf is then simply empty. */
 const localStorageOrNone = (): Pick<Storage, 'getItem'> => ({ getItem: key => { try { return localStorage.getItem(key); } catch { return null; } } });
 
+const sharedAtStart = (): Share | null => { try { return TOGETHER_URL ? readShare(localStorage) : null; } catch { return null; } };
+/** How long to wait for word from the other phone before carrying on alone. */
+const SETTLE_MS = 5000;
+/** An opened invitation. The code is taken out of the address at once. */
+function invitation(): string {
+  if (!TOGETHER_URL || !/^#join=/i.test(location.hash)) return '';
+  const text = location.hash;
+  history.replaceState(null, '', location.pathname + location.search);
+  return text;
+}
+
 /** How often background tick changes are written when the player does nothing. */
 const TICK_SAVE_INTERVAL_MS = 15_000;
 
@@ -139,6 +160,7 @@ const CARE_MOMENT_MS = 2200;
 const SCREEN_TITLES: Partial<Record<AppScreen, string>> = {
   carers: "Who's looking after them?",
   create_baby: 'Meet your baby',
+  join: 'Join in',
   needs_status: 'About your baby',
   parent_status: 'Parents',
   event_history: 'Timeline',
@@ -169,9 +191,23 @@ export default function App() {
   const [milestones, setMilestones] = useState<Milestone[]>(initialData.milestones);
   const [dayLogs, setDayLogs] = useState<DayLog[]>(initialData.dayLogs);
 
+  // Two phones, one baby
+  const [invite, setInvite] = useState(invitation);
+  const [share, setShare] = useState<Share | null>(() => (initialData.baby ? sharedAtStart() : null));
+  const [settling, setSettling] = useState(() => share !== null);
+  const [slow, setSlow] = useState(false);
+  const [linkStatus, setLinkStatus] = useState<LinkStatus>('connecting');
+  const [peers, setPeers] = useState(0);
+  const [said, setSaid] = useState<(Said & { at: number }) | null>(null);
+  const [news, setNews] = useState<string | null>(null);
+  const link = useRef<SharedLink | null>(null);
+  const settlingRef = useRef(settling);
+  const seenAt = useRef(initialData.settings.simulatedTimeMs);
+  const baseRef = useRef<AppSavedData | null>(null);
+
   // Active Screen state
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(
-    initialData.baby ? 'dashboard' : 'welcome'
+    () => (invite ? 'join' : initialData.baby ? 'dashboard' : 'welcome')
   );
 
   // Each screen gets its own document title, and keyboard / screen-reader focus moves to the new screen's heading
@@ -229,6 +265,9 @@ export default function App() {
     userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs,
   };
 
+  const latest = useRef(snapshot);
+  latest.current = snapshot;
+
   // Commit one complete playable journey before removing any old keys. Loading can
   // still read the previous format when this first write is denied or interrupted.
   // Writes happen at once for anything the player did (actions, events, notes, settings),
@@ -282,6 +321,7 @@ export default function App() {
     const playerChange = saveKey.some((v, i) => v !== lastSaveKeyRef.current[i]);
     lastSaveKeyRef.current = saveKey;
     if (playerChange || Date.now() - lastSaveAtRef.current >= TICK_SAVE_INTERVAL_MS) writeSave();
+    if (playerChange) link.current?.changed();
   }, [userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs]);
 
   // Flush the latest state when the page is hidden or closed
@@ -298,7 +338,7 @@ export default function App() {
 
   // Main Simulation Loop Timer (Runs every 1 second)
   useEffect(() => {
-    if (!baby || !babyState || settings.isPaused) return;
+    if (!baby || !babyState || settings.isPaused || settling) return;
 
     const interval = setInterval(() => {
       // A hidden tab is handled by the away policy on return, never by throttled 1-second ticks.
@@ -311,9 +351,16 @@ export default function App() {
         return;
       }
       if (elapsedMs === 0) return;
+      if (link.current && !link.current.running()) {
+        // The other phone is letting time pass. Here only the clock moves until it sends word.
+        // After a long gap even the clock waits: if no word comes, this phone works the gap out itself.
+        if (elapsedMs > 60_000) return;
+        setSettings(prev => ({ ...prev, simulatedTimeMs: prev.simulatedTimeMs + elapsedMs, lastRealTimestampMs: now }));
+        return;
+      }
       if (elapsedMs >= 3000) {
         const result = runAwayCatchup(
-          { baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs },
+          { baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs, shared: share !== null },
           now
         );
         applyCatchup(result);
@@ -359,17 +406,17 @@ export default function App() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [baby, babyState, parents, settings, events, actionRecords, milestones, dayLogs, userProfile]);
+  }, [baby, babyState, parents, settings, events, actionRecords, milestones, dayLogs, userProfile, settling, share]);
 
   // At the end of every care day, write a factual journal entry automatically (no AI, no invention)
   useEffect(() => {
-    if (!baby) return;
+    if (!baby || settling || (link.current && !link.current.running())) return;
     const today = getCareDayNumber(baby, settings);
     const missing = dayLogs.filter(d => d.dayNumber < today && !journalEntries.some(j => j.dayNumber === d.dayNumber && !isPictureNote(j) && !isLifeNote(j)));
     if (missing.length === 0) return;
     const entries = missing.map(d => autoJournalEntry(baby, d.dayNumber, d, baby.birthTimestamp + (d.dayNumber + 1) * 86400000, milestones, events));
     setJournalEntries(prev => [...entries.reverse(), ...prev]);
-  }, [baby, settings.simulatedTimeMs, dayLogs, journalEntries, milestones, events]);
+  }, [baby, settings.simulatedTimeMs, dayLogs, journalEntries, milestones, events, settling]);
 
   function applyCatchup(result: ReturnType<typeof runAwayCatchup>) {
     if (result.processedSimMs > 0) {
@@ -386,6 +433,7 @@ export default function App() {
 
   // When the tab is hidden and shown again, run the away policy so a long background pause behaves like closing the app
   useEffect(() => {
+    if (share) return; // Two phones: see below
     const onVisible = () => {
       if (!baby || !babyState) return;
       if (document.visibilityState === 'hidden') return;
@@ -398,7 +446,132 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs]);
+  }, [baby, babyState, parents, userProfile, settings, events, actionRecords, milestones, dayLogs, share]);
+
+  // ---- Two phones, one baby ----
+  const wait = (on: boolean) => { settlingRef.current = on; setSettling(on); };
+  function settle(alone: boolean) {
+    if (!settlingRef.current) return;
+    const s = latest.current;
+    const told = s.userProfile && s.baby ? theyDid(s.actionRecords, seenAt.current, s.userProfile.activeParentId, s.parents, s.baby.name) : null;
+    flushSync(() => {
+      if (alone && s.baby && s.babyState) applyCatchup(runAwayCatchup({ ...s, baby: s.baby, babyState: s.babyState, shared: true }, Date.now()));
+      setNews(told);
+      wait(false);
+    });
+  }
+  /** Takes in a newer copy, and mentions anything the other parent did just now. */
+  function adopt(next: AppSavedData, before: AppSavedData, company: boolean) {
+    const now = Date.now();
+    // Word from an open phone is about this moment. An older copy is caught up from its own time.
+    const fresh = company && Math.abs(now - (next.settings.lastRealTimestampMs ?? now)) < 60_000;
+    const settings = fresh ? { ...next.settings, lastRealTimestampMs: now } : next.settings;
+    flushSync(() => {
+      setUserProfile(next.userProfile); setBaby(next.baby); setBabyState(next.babyState); setParents(next.parents); setSettings(settings);
+      setActionRecords(next.actionRecords); setEvents(next.events); setJournalEntries(next.journalEntries); setMilestones(next.milestones); setDayLogs(next.dayLogs);
+      if (settlingRef.current) return;
+      const had = new Set(before.actionRecords.map(r => r.id));
+      const told = theyDid(next.actionRecords.filter(r => !had.has(r.id)), 0, next.userProfile!.activeParentId, next.parents, next.baby!.name);
+      if (told) { setNews(null); setFeedback({ text: told, tone: 'neutral' }); }
+      const knew = new Set(before.events.map(e => e.id));
+      if (settings.nighttimeAlertsEnabled && next.events.some(e => !knew.has(e.id) && (e.type === 'night_waking' || e.type === 'sleep_regression'))) setNightAlert({ atMs: now });
+    });
+  }
+  const secret = share?.secret;
+  useEffect(() => {
+    if (!secret || !share) return;
+    let company = false;
+    const forget = () => { clearShare(localStorage); setShare(null); setPeers(0); setSaid(null); };
+    const l = new SharedLink(secret, share.v, share.v ? baseRef.current ?? readBase(localStorage) : null, {
+      get: () => latest.current,
+      set: (save, before) => adopt(save, before, company),
+      settled: alone => { company = !alone; settle(alone); },
+      status: s => {
+        setLinkStatus(s);
+        if (s === 'ended') { settle(true); forget(); setFeedback({ text: `Sharing has stopped. This phone keeps its own ${latest.current.baby?.name ?? 'baby'}.`, tone: 'neutral' }); }
+        else if (s === 'unreadable') settle(true);
+      },
+      peers: n => { company = n > 0; setPeers(n); if (!n) setSaid(null); },
+      said: s => setSaid({ ...s, at: Date.now() }),
+      agreed: (v, save) => { try { writeShare(localStorage, { secret, v }, save); } catch { /* the save warning covers a full phone */ } },
+    }, TOGETHER_SOCKET, share.v === 0);
+    link.current = l;
+    let late: number | undefined, showing: number | undefined;
+    const begin = () => {
+      if (settlingRef.current) {
+        late = window.setTimeout(() => settle(true), SETTLE_MS);
+        showing = window.setTimeout(() => setSlow(true), 500);
+      }
+      l.start();
+    };
+    const onVisibility = () => {
+      window.clearTimeout(late); window.clearTimeout(showing);
+      if (document.visibilityState === 'hidden') { seenAt.current = latest.current.settings.simulatedTimeMs; void l.rest(); return; }
+      wait(true);
+      begin();
+    };
+    const online = () => l.hurry();
+    const leaving = () => { void l.rest(); };
+    if (document.visibilityState !== 'hidden') begin();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', leaving);
+    window.addEventListener('online', online);
+    return () => {
+      window.clearTimeout(late); window.clearTimeout(showing);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', leaving);
+      window.removeEventListener('online', online);
+      l.leave();
+      if (link.current === l) link.current = null;
+    };
+    // One link for as long as the secret stays the same; it reads the latest state through refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secret]);
+  useEffect(() => { if (!settling) setSlow(false); }, [settling]);
+
+  const startSharing = (name?: string) => {
+    if (!userProfile || !baby) return;
+    if (parents.length < 2) {
+      if (!name) return;
+      setParents(prev => [{ ...prev[0], role: 'primary' }, { id: 'parent_partner', name, role: 'secondary', workStatus: 'full_time', sleepDebtHours: 0, stressLevel: 20, confidence: 55, knowledgeScore: 45, energy: 95 }]);
+      setUserProfile({ ...userProfile, householdType: 'two_parent', partnerName: name });
+    }
+    // Two phones can't run at different speeds
+    updateSettings({ developerMode: false });
+    const next = { secret: newSecret(), v: 0 };
+    try { writeShare(localStorage, next); } catch { setFeedback({ text: "This browser wouldn't save the invitation.", tone: 'bad' }); return; }
+    baseRef.current = null;
+    setLinkStatus('connecting');
+    setShare(next);
+  };
+  const stopSharing = () => {
+    if (!link.current?.end()) return false;
+    clearShare(localStorage); setShare(null); setSaid(null); setPeers(0);
+    return true;
+  };
+  const joinBaby = (code: string, v: number, save: AppSavedData, me: string) => {
+    if (baby) {
+      const next = withBooks(shelf, [makeBook(baby, parents, dayLogs, milestones, journalEntries)]);
+      if (!next) throw new Error('The shelf is full. Throw a book away before joining.');
+      writeShelf(localStorage, next); setShelf(next);
+      link.current?.leave();
+    }
+    const joined: AppSavedData = {
+      ...save, userProfile: { ...save.userProfile!, activeParentId: me },
+      settings: { ...settings, developerMode: false, timeSpeed: 1, isPaused: false, difficulty: save.settings.difficulty, awayAutopilotEnabled: save.settings.awayAutopilotEnabled, simulatedTimeMs: save.settings.simulatedTimeMs, lastRealTimestampMs: save.settings.lastRealTimestampMs, compressionSchedule: save.settings.compressionSchedule },
+    };
+    writeShare(localStorage, { secret: code, v }, save);
+    baseRef.current = save;
+    picturesSeen.current = new Set(collected(keepsakes(save.baby!, save.dayLogs, save.milestones)).map(k => k.id));
+    chapterSeen.current = chapterIndex(getDevelopmentalAgeDays(save.baby!));
+    seenAt.current = Date.now() + 86_400_000; // Nothing before this counts as news
+    window.clearTimeout(momentTimer.current); setMoment(null); setHolding(null); setPlaying(null); setOuting(null); setLiving(null); setNightAlert(null); setNewPicture(null); setNewChapter(null); setActiveActionModal(null);
+    setUserProfile(joined.userProfile); setBaby(joined.baby); setBabyState(joined.babyState); setParents(joined.parents); setSettings(joined.settings);
+    setActionRecords(joined.actionRecords); setEvents(joined.events); setJournalEntries(joined.journalEntries); setMilestones(joined.milestones); setDayLogs(joined.dayLogs);
+    wait(true); setInvite(''); setLinkStatus('connecting'); setShare({ secret: code, v });
+    navigator.storage?.persist?.().catch(() => {});
+    setCurrentScreen('dashboard');
+  };
 
   const updateSettings = (newSettings: Partial<SimulationSettings>) => {
     setSettings(prev => {
@@ -485,6 +658,7 @@ export default function App() {
   // Care Action Handler
   const handlePerformAction = (actionType: string, params?: any) => {
     if (!baby || !babyState) return;
+    setNews(null);
 
     const activeParentId = userProfile?.activeParentId || parents[0]?.id || 'parent_primary';
     const result = SimulationEngine.applyAction(
@@ -539,7 +713,8 @@ export default function App() {
     }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : CARE_MOMENT_MS);
   };
   const requestCare = (actionType: string) => {
-    if (!baby || !babyState) return;
+    if (!baby || !babyState || settling) return;
+    if (theirTurn && actionType !== 'parent_break') { setFeedback({ text: `${theirTurn} Give them a minute.`, tone: 'neutral' }); return; }
     const why = notNow(actionType, { baby, state: babyState, records: actionRecords, now: settings.simulatedTimeMs, parentId: userProfile?.activeParentId ?? parents[0]?.id ?? '' });
     if (why) { setFeedback({ text: why, tone: 'neutral' }); return; }
     if (actionType === 'cuddle') {
@@ -579,7 +754,12 @@ export default function App() {
     setBirthday(false);
     setBaby(prev => prev && { ...prev, life: { ...lifeOf(prev), moments: { ...lifeOf(prev).moments, birthday: 'kept' } } });
   };
-  const covered = Boolean(holding || arriving || playing || outing || living || birthday || newChapter !== null || newPicture || nightAlert);
+  const other = share ? parents.find(p => p.id !== userProfile?.activeParentId) : undefined;
+  const theirDoing = share && peers > 0 && said && Date.now() - said.at < 20_000 ? said.doing : null;
+  const theirTurn = other && baby ? busyWith(theirDoing, other.name, baby.name) : null;
+  const doing = moment ?? (holding ? 'cuddle' : playing ? 'play' : outing ? 'outing' : null);
+  useEffect(() => { if (share && userProfile) link.current?.say({ who: userProfile.activeParentId, doing }); }, [doing, share, userProfile?.activeParentId]);
+  const covered = Boolean(slow || holding || arriving || playing || outing || living || birthday || newChapter !== null || newPicture || nightAlert);
 
   // A first of any kind: open its picture once the room is quiet
   useEffect(() => {
@@ -606,7 +786,7 @@ export default function App() {
 
   // The phone's back button goes back to the room, not out of the app
   useEffect(() => {
-    const back = () => { setFeedback(null); setCurrentScreen(s => (isMain(s) || s === 'journey_report' ? 'dashboard' : s === 'carers' ? 'create_baby' : 'welcome')); };
+    const back = () => { setFeedback(null); setCurrentScreen(s => (isMain(s) || s === 'journey_report' ? 'dashboard' : s === 'carers' ? 'create_baby' : s === 'join' && latest.current.baby ? 'dashboard' : 'welcome')); };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
@@ -636,6 +816,7 @@ export default function App() {
   };
 
   const handleRestoreBackup = (data: AppSavedData) => {
+    if (share) throw new Error('Stop sharing first, under Parents. Otherwise the backup would replace the baby on both phones.');
     // No simulation state is updated until the complete file is safely stored.
     const { shelf: books = [], ...journey } = data;
     const merged = books.length ? withBooks(shelf, books) : shelf;
@@ -688,6 +869,10 @@ export default function App() {
       // Clear legacy copies before the active slot: a reset must not revive the earlier journey.
       resetAppStorage();
       localStorage.removeItem(RESTORE_KEY);
+      // The other phone carries on with its own
+      link.current?.leave();
+      clearShare(localStorage);
+      setShare(null); wait(false); setNews(null);
     } catch {
       setSaveWarning('The browser did not allow saved data to be deleted.');
       return;
@@ -729,8 +914,14 @@ export default function App() {
 
   // Keep the draft fields mounted until onboarding ends, but only render the
   // active step into the visible/focusable layout. Persistence still starts at Meet.
-  const isOnboardingFlow = !baby && ['welcome', 'create_baby', 'carers'].includes(currentScreen);
+  const isOnboardingFlow = !baby && ['welcome', 'create_baby', 'carers', 'join'].includes(currentScreen);
   const shownPicture = newPicture && baby ? collected(keepsakes(baby, dayLogs, milestones)).find(k => k.id === newPicture.id) : undefined;
+  const myself = parents.find(p => p.id === userProfile?.activeParentId) ?? parents[0];
+  const together = TOGETHER_URL && baby && myself ? (
+    <Together babyName={baby.name} me={myself} other={parents.find(p => p.id !== myself.id)} secret={share?.secret ?? null} status={linkStatus} here={peers > 0}
+      joined={peers > 0 || actionRecords.some(r => r.source === 'user' && r.performedByParentId !== myself.id)}
+      onStart={startSharing} onStop={stopSharing} onJoin={() => setCurrentScreen('join')} />
+  ) : undefined;
   const introPanel = 'flex min-h-0 flex-1 flex-col';
 
   return (
@@ -761,7 +952,7 @@ export default function App() {
       <main ref={mainRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
           <div className="flex-1 flex flex-col overflow-y-auto">
-            <WelcomeScreen onStart={() => setCurrentScreen('create_baby')}>
+            <WelcomeScreen onStart={() => setCurrentScreen('create_baby')} onJoin={TOGETHER_URL ? () => setCurrentScreen('join') : undefined}>
               <BookShelf books={shelf} onRemove={id => {
                 const next = shelf.filter(b => b.id !== id);
                 try { writeShelf(localStorage, next); setShelf(next); } catch { setSaveWarning('The browser did not allow the book to be removed.'); }
@@ -771,6 +962,11 @@ export default function App() {
               <BackupControls onRestore={handleRestoreBackup} />
             </div>
           </div>
+        )}
+
+        {currentScreen === 'join' && (
+          <JoinScreen code={invite} already={baby?.name} onBackup={handleExportBackup} onJoin={joinBaby}
+            onBack={() => { setInvite(''); setCurrentScreen(baby ? 'dashboard' : 'welcome'); }} />
         )}
 
         {isOnboardingFlow && (
@@ -795,6 +991,8 @@ export default function App() {
             dayLogs={dayLogs}
             milestones={milestones}
             covered={covered}
+            partner={other && linkStatus !== 'unreadable' ? { name: other.name, here: peers > 0, doing: theirTurn, away: elsewhere(theirDoing) } : null}
+            news={news}
             lastCareAt={actionRecords.reduce((t, a) => (a.source === 'autopilot' ? t : Math.max(t, a.timestamp)), 0)}
             moment={moment}
             result={feedback}
@@ -831,6 +1029,8 @@ export default function App() {
             baby={baby || undefined}
             babyState={babyState || undefined}
             onSwitchActiveParent={handleSwitchActiveParent}
+            shared={share !== null}
+            together={together}
             onOpenSelfCare={() => requestCare('parent_break')}
             actionRecords={actionRecords}
             events={events}
@@ -849,6 +1049,7 @@ export default function App() {
         {currentScreen === 'journal' && baby && (
           <JournalScreen
             openAt={bookTab}
+            shared={share !== null}
             baby={baby}
             milestones={milestones}
             journalEntries={journalEntries}
@@ -883,6 +1084,8 @@ export default function App() {
             babyName={baby?.name}
             roomChoices={baby && <RoomChoices baby={baby} onChange={room => setBaby(prev => prev && { ...prev, room })} />}
             onResetSimulation={handleResetSimulation}
+            shared={share !== null}
+            together={together}
             tellUs={<TellUs about={`Parenthood ${__APP_VERSION__}${baby ? `, a baby ${formatDevelopmentalAge(getDevelopmentalAgeDays(baby))}, ${new Date(settings.simulatedTimeMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}.`} />}
             backupControls={<BackupControls onRestore={handleRestoreBackup} onExport={handleExportBackup} />}
           />
@@ -926,6 +1129,11 @@ export default function App() {
         />
       )}
 
+      {slow && settling && baby && currentScreen !== 'join' && (
+        <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-stone-950/90 p-6">
+          <p className="font-story text-2xl font-semibold text-center">Finding out how {baby.name} is...</p>
+        </div>
+      )}
       {arriving && baby && <Arrival baby={baby} parent={parents[0]?.name ?? ''} units={settings.unitSystem} onDone={() => setArriving(false)} />}
       {holding && baby && babyState && (
         <HoldScene
@@ -960,7 +1168,7 @@ export default function App() {
       )}
 
       {/* Night alert overlay (M7) */}
-      {nightAlert && !activeActionModal && !moment && !newPicture && !holding && !arriving && !playing && !outing && !living && !birthday && newChapter === null && baby && babyState && !babyState.isSleeping && (
+      {nightAlert && !theirTurn && !activeActionModal && !moment && !newPicture && !holding && !arriving && !playing && !outing && !living && !birthday && newChapter === null && baby && babyState && !babyState.isSleeping && (
         <NightAlert
           babyName={baby.name}
           atMs={nightAlert.atMs}

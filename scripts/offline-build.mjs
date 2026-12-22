@@ -4,9 +4,12 @@ import { resolve } from 'node:path';
 
 /** @returns {import('vite').Plugin} */
 export function offlineBuild() {
+  let together = '';
   return {
     name: 'parenthood-offline-build',
     apply: 'build',
+    // The one address the app may talk to, and only if this build knows where two phones meet
+    configResolved(config) { together = config.env.VITE_TOGETHER_URL ? ` ${new URL(config.env.VITE_TOGETHER_URL).origin.replace(/^http/, "ws")}` : ''; },
     transformIndexHtml: {
       order: 'pre',
       handler() {
@@ -14,7 +17,7 @@ export function offlineBuild() {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
+            content: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'${together}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'`,
           },
           injectTo: 'head-prepend',
         }];

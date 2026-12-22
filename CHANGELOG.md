@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.2.0
+
+### Two phones, one baby
+- Under Parents, invite the other parent with a link or a code. They open it on their own phone, say which one they are, and join in.
+- See when the other parent is here, what they're doing, and what they did while you weren't looking. While one of you is holding the baby or out for a walk, the mat is empty on the other phone.
+- If you both do something at once, both count. With no signal each phone carries on, and catches up later.
+- Each phone keeps its own sound, units and night alerts. Stop sharing whenever you like, and each phone keeps a copy.
+- The shared copy is locked before it leaves the phone. Only phones with the invitation can open it; the service in the middle can't.
+- If neither phone is open, a simulated neighbour covers.
+
+### Fixed
+- "Confidence" no longer breaks in the middle on small phones.
+
 ## 3.1.0
 
 ### Sleep makes sense

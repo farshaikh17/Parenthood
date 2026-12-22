@@ -1,0 +1,21 @@
+# The small service that lets two phones look after one baby. See DEPLOY.md.
+name = "parenthood-together"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ORIGINS = "https://farshaikh17.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# At most 60 connections a minute from one address
+[[ratelimits]]
+name = "KNOCKS"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }

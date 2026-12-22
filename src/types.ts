@@ -361,6 +361,7 @@ export type AppScreen =
   | 'welcome'
   | 'carers'
   | 'create_baby'
+  | 'join'
   | 'dashboard'
   | 'needs_status'
   | 'parent_status'

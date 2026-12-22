@@ -45,6 +45,8 @@ export interface AwayCatchupInput {
   actionRecords: CareActionRecord[];
   milestones: Milestone[];
   dayLogs: DayLog[];
+  /** Two phones share this baby, and neither was open: it can't have been one of the real parents. */
+  shared?: boolean;
 }
 
 export interface AwayCatchupResult extends AwayCatchupInput {
@@ -88,7 +90,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   const cfg = AUTOPILOT_DEFAULTS;
   const autopilotOn = input.settings.awayAutopilotEnabled !== false;
   const activeParentId = input.userProfile?.activeParentId || input.parents[0]?.id || 'parent_primary';
-  const isTwoParent = input.userProfile?.householdType === 'two_parent' && input.parents.length >= 2;
+  const isTwoParent = !input.shared && input.userProfile?.householdType === 'two_parent' && input.parents.length >= 2;
   // Whoever is actually on duty while the user is away: the partner in a two-parent home, otherwise nobody
   // (simulated baseline care). The user rests either way, so the tick must not drain them as if they were up.
   const onDutyParentId = isTwoParent
@@ -208,7 +210,7 @@ export function runAwayCatchup(input: AwayCatchupInput, nowRealMs: number): Away
   const ageDaysNow = Math.max(0, Math.floor((settings.simulatedTimeMs - baby.birthTimestamp) / 86400000));
   const who = isTwoParent
     ? `${parents.find(p => p.id !== activeParentId)?.name || 'Your partner'} (simulated)`
-    : 'Simulated baseline care';
+    : input.shared ? 'A neighbour (simulated)' : 'Simulated baseline care';
   // The whole time away, not just the part simulated minute by minute
   const goneHours = rawSimMs / 3600000;
   const some = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []);

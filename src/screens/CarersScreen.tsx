@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { DifficultyMode, HouseholdType, Parent } from '../types';
+import { TOGETHER_URL } from '../share/store';
 import { Choices, Section, Toggle, field, primaryButton } from '../components/ui';
 
 export interface Carers {
@@ -62,7 +63,7 @@ export const CarersScreen: React.FC<{ babyName: string; onNext: (carers: Carers)
         <h1 className="mt-2 text-3xl font-bold leading-tight [overflow-wrap:anywhere]">Who's looking after {babyName || 'the baby'}?</h1>
 
         <div className="py-5 space-y-5">
-          <Choices label="Household" value={household} onPick={setHousehold} options={[{ key: 'two_parent', label: 'Two of us', note: 'You can hand over' }, { key: 'single', label: 'Just me', note: 'Every waking is yours' }]} />
+          <Choices label="Household" value={household} onPick={setHousehold} options={[{ key: 'two_parent', label: 'Two of us', note: TOGETHER_URL ? 'On one phone, or one each' : 'You can hand over' }, { key: 'single', label: 'Just me', note: 'Every waking is yours' }]} />
           {person('parent', 'Your name', name, setName, work, setWork)}
           {two && person('partner', "The other parent's name", partner, setPartner, partnerWork, setPartnerWork)}
         </div>

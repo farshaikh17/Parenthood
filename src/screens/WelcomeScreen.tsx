@@ -10,7 +10,7 @@ import { randomAppearance } from '../scene/appearance';
 
 const CALM = { rooting: false, lipSmacking: false, kneesUp: false, heavyNappy: false, rubbingEyes: false, snuffly: false };
 
-export const WelcomeScreen: React.FC<{ onStart: () => void; children?: React.ReactNode }> = ({ onStart, children }) => {
+export const WelcomeScreen: React.FC<{ onStart: () => void; onJoin?: () => void; children?: React.ReactNode }> = ({ onStart, onJoin, children }) => {
   const [look] = useState(randomAppearance);
   const [hour] = useState(() => new Date().getHours() + new Date().getMinutes() / 60);
   const [awake, setAwake] = useState(false);
@@ -28,9 +28,10 @@ export const WelcomeScreen: React.FC<{ onStart: () => void; children?: React.Rea
           Watch, guess, try something, get it wrong, get to know them. A simulated baby's whole first year in about ten weeks of yours, a few minutes at a time.
         </p>
         <button type="button" onClick={onStart} className="w-full min-h-14 px-6 rounded-full bg-lamp hover:bg-lamp-deep text-ink font-story text-xl font-bold">Meet your baby</button>
+        {onJoin && <button type="button" onClick={onJoin} className="w-full min-h-12 px-6 rounded-full bg-stone-800 hover:bg-stone-700 text-lg font-semibold">I have a code</button>}
         {children}
         <p className="text-sm leading-relaxed text-stone-300">
-          Free, private and saved only on this device. Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
+          Free and private. Your baby is saved on this device{onJoin && ', and leaves it only if you share them with a second phone'}. Parenthood is an educational simulation, not medical advice or a substitute for professional guidance.{' '}
           <a href="./privacy.html" target="_blank" rel="noopener" className="underline text-stone-100">Privacy &amp; support</a>
         </p>
       </div>
