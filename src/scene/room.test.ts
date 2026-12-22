@@ -48,7 +48,7 @@ describe('outside the window', () => {
   it('is the same whenever you look at the same time, and cats avoid rain', () => {
     const hours = Array.from({ length: 2000 }, (_, i) => 1_700_000_000_000 + i * 3_600_000);
     for (const h of hours) { expect(weatherAt(h)).toBe(weatherAt(h)); if (weatherAt(h) === 'rain') expect(catAt(h)).toBe(false); }
-    expect(new Set(hours.map(weatherAt)).size).toBe(3);
+    expect(new Set(hours.map(h => weatherAt(h, 'summer'))).size).toBe(3);
     const cats = hours.filter(catAt).length / hours.length;
     expect(cats).toBeGreaterThan(0.1); expect(cats).toBeLessThan(0.4);
   });

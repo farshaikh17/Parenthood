@@ -54,7 +54,8 @@ import { liveMoment, nextMoment, type LifeMoment } from './content/moments';
 import { buildLetter, signature } from './simulation/letter';
 import { lifeOf } from './simulation/life';
 import { makeBook, readShelf, withBooks, writeShelf, type ShelfBook } from './simulation/shelf';
-import { weatherAt } from './scene/outside';
+import { seasonAt, weatherAt } from './scene/outside';
+import { RoomChoices } from './components/RoomChoices';
 import type { CareMoment } from './scene/Nursery';
 import { collected, keepsakes, type Keepsake } from './scene/keepsakes';
 import { chapterIndex } from './simulation/chapters';
@@ -271,7 +272,7 @@ export default function App() {
     const { simulatedTimeMs: _t, lastRealTimestampMs: _r, ...playerSettings } = settings;
     const saveKey: unknown[] = [
       userProfile, actionRecords, events, journalEntries,
-      milestones.filter(m => m.unlocked).length, JSON.stringify(playerSettings), baby.name,
+      milestones.filter(m => m.unlocked).length, JSON.stringify(playerSettings), baby.name, JSON.stringify([baby.room, baby.life]),
     ];
     const playerChange = saveKey.some((v, i) => v !== lastSaveKeyRef.current[i]);
     lastSaveKeyRef.current = saveKey;
@@ -772,7 +773,7 @@ export default function App() {
         {isOnboardingFlow && (
           <>
             <div className={currentScreen === 'create_baby' ? introPanel : 'hidden'}>
-              <CreateBabyScreen unitSystem={settings.unitSystem} onUnitsChange={unitSystem => updateSettings({ unitSystem })} onComplete={handleBabyChosen} onBack={() => setCurrentScreen('welcome')} />
+              <CreateBabyScreen books={shelf} unitSystem={settings.unitSystem} onUnitsChange={unitSystem => updateSettings({ unitSystem })} onComplete={handleBabyChosen} onBack={() => setCurrentScreen('welcome')} />
             </div>
             <div className={currentScreen === 'carers' ? introPanel : 'hidden'}>
               <CarersScreen babyName={newBaby?.name ?? ''} onNext={handleArrival} onBack={() => setCurrentScreen('create_baby')} />
@@ -872,6 +873,7 @@ export default function App() {
             settings={settings}
             onUpdateSettings={updateSettings}
             babyName={baby?.name}
+            roomChoices={baby && <RoomChoices baby={baby} onChange={room => setBaby(prev => prev && { ...prev, room })} />}
             onResetSimulation={handleResetSimulation}
             backupControls={<BackupControls onRestore={handleRestoreBackup} onExport={handleExportBackup} />}
           />
@@ -927,7 +929,7 @@ export default function App() {
           onDone={r => { setPlaying(null); if (r.rounds > 0) performRef.current('play', r); }} />
       )}
       {outing && baby && babyState && (
-        <OutingScene baby={baby} babyState={babyState} place={outing} hour={new Date(settings.simulatedTimeMs).getHours()} weather={weatherAt(settings.simulatedTimeMs)}
+        <OutingScene baby={baby} babyState={babyState} place={outing} hour={new Date(settings.simulatedTimeMs).getHours()} weather={weatherAt(settings.simulatedTimeMs)} season={seasonAt(settings.simulatedTimeMs)}
           onDone={seen => { setOuting(null); if (seen) performRef.current('outing', { seen }); }} />
       )}
       {living && baby && <LifeMomentCard moment={living} baby={baby} parents={parents} activeId={userProfile?.activeParentId ?? ''} onChoose={c => chooseInLife(living, c)} onClose={() => setLiving(null)} />}

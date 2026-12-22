@@ -4,14 +4,15 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { BabyAppearance, BabyMood, DevelopmentalStage } from '../types';
-import { BabyFigure, poseFor, TummyFigure, type Pose } from './BabyFigure';
-import { ToyArt } from './SightArt';
+import { BabyAppearance, BabyMood, DevelopmentalStage, RoomStyle, Sibling } from '../types';
+import { BabyFigure, poseFor, ToddlerFigure, TummyFigure, type Pose } from './BabyFigure';
+import { SightArt, ToyArt } from './SightArt';
+import { inLight, PLAIN_ROOM, RUGS, WALLS } from './roomStyle';
 import { SKIN_TONES } from './appearance';
 import { Cues } from './cues';
 import { KeepsakeArt } from './KeepsakeArt';
 import { Touch } from './touch';
-import { Weather } from './outside';
+import { Season, Weather } from './outside';
 
 export type CareMoment = 'feed' | 'nurse' | 'feed_solids' | 'burp' | 'change_diaper' | 'cuddle' | 'put_to_sleep' | 'observe' | 'parent_break' | 'tummy_time' | 'bathe';
 
@@ -44,6 +45,13 @@ interface NurseryProps {
   /** The cat has just been noticed. */
   catLooking?: boolean;
   musicBox?: boolean;
+  season?: Season;
+  room?: RoomStyle;
+  /** The older child, when they're up. */
+  sibling?: Sibling | null;
+  siblingWaving?: boolean;
+  /** Small wooden keepsakes on the windowsill, by the id of the thing seen. */
+  sill?: string[];
   /** The soft toy that lives on the rug. Never in the cot. */
   toy?: string;
   /** Rocked by the player instead of by itself. Reads --sway from the element around it. */
@@ -52,6 +60,8 @@ interface NurseryProps {
   centred?: boolean;
 }
 
+/** A small child is in bed from eight until seven. */
+export const siblingUp = (hour: number) => hour >= 7 && hour < 20;
 /** The lamp comes on by itself in the evening. */
 export const lampByDefault = (hour: number) => ['night', 'dusk'].includes(lightAt(hour));
 export const isAsleep = (mood: BabyMood) => mood === 'sleeping_deep' || mood === 'sleeping_light';
@@ -65,9 +75,10 @@ export const JUMPERS = [{ base: '#d9634b', rib: '#c9543d' }, { base: '#4a7fbd', 
  * The baby's room. Draws past its own frame on every side, so it fills any shape of
  * container without stretching or cropping the baby.
  */
-export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, toy, handRocked = false, centred = false }) => {
+export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour, moment = null, pictures = [], carer = 0, className, touch = null, lampOn = null, weather = 'clear', cat = false, catLooking = false, musicBox = false, toy, season = 'summer', room = PLAIN_ROOM, sibling = null, siblingWaving = false, sill = [], handRocked = false, centred = false }) => {
   const id = React.useId().replace(/:/g, '');
-  const light = lightAt(hour), c = LIGHTS[light];
+  const light = lightAt(hour), paper = WALLS[room.wall], rug = RUGS[room.rug];
+  const c = { ...LIGHTS[light], ...(room.wall !== 'mint' && { wall: inLight(paper.base, light), stripe: inLight(paper.mark, light) }), ...(room.rug !== 'cream' && { rug: inLight(rug.base, light), rug2: inLight(rug.edge, light) }) };
   const dark = light === 'night';
   const lamp = lampOn ?? lampByDefault(hour);
   const asleep = isAsleep(mood);
@@ -105,7 +116,11 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
         <radialGradient id={`${id}lamp`}><stop offset="0" stopColor="#ffd98a" stopOpacity=".75" /><stop offset=".45" stopColor="#ffc163" stopOpacity=".25" /><stop offset="1" stopColor="#ffc163" stopOpacity="0" /></radialGradient>
         <clipPath id={`${id}win`}><rect x="50" y="34" width="100" height="112" rx="50" /></clipPath>
         <pattern id={`${id}rain`} width="22" height="33" patternUnits="userSpaceOnUse"><path d="M8,2 l-4,12 M19,17 l-4,12" stroke={dark ? '#a9b6ee' : '#ffffff'} strokeWidth="1.7" strokeLinecap="round" opacity=".7" /></pattern>
-        <pattern id={`${id}wall`} width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill={c.wall} /><circle cx="11" cy="11" r="2.6" fill={c.stripe} /><circle cx="33" cy="33" r="2.6" fill={c.stripe} /></pattern>
+        <pattern id={`${id}wall`} width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill={c.wall} />{room.wall === 'sun' ? <rect x="0" width="22" height="44" fill={c.stripe} />
+          : room.wall === 'rose' ? <path d="M11,3 q9,8 0,17 q-9,-9 0,-17Z M33,25 q9,8 0,17 q-9,-9 0,-17Z" fill={c.stripe} />
+            : room.wall === 'sky' ? <path d="M11,4 l2,5 5,0 -4,3.500 1.500,5 -4.500,-3 -4.500,3 1.500,-5 -4,-3.500 5,0Z M33,27 l1.400,3.500 3.500,0 -2.800,2.400 1,3.500 -3.100,-2 -3.100,2 1,-3.500 -2.800,-2.400 3.500,0Z" fill={c.stripe} />
+              : <><circle cx="11" cy="11" r="2.6" fill={c.stripe} /><circle cx="33" cy="33" r="2.6" fill={c.stripe} /></>}</pattern>
+        <pattern id={`${id}fall`} width="130" height="120" patternUnits="userSpaceOnUse">{weather === 'snow' ? <g fill="#fff"><circle cx="36" cy="81" r="2.0" /><circle cx="66" cy="86" r="2.0" /><circle cx="83" cy="7" r="2.4" /><circle cx="66" cy="39" r="2.0" /><circle cx="113" cy="76" r="1.9" /><circle cx="7" cy="91" r="2.2" /><circle cx="26" cy="103" r="2.4" /><circle cx="11" cy="44" r="2.2" /><circle cx="111" cy="40" r="1.9" /><circle cx="98" cy="55" r="2.2" /><circle cx="123" cy="60" r="1.8" /><circle cx="18" cy="10" r="1.5" /><circle cx="33" cy="39" r="2.5" /><circle cx="61" cy="105" r="2.1" /><circle cx="44" cy="59" r="1.9" /><circle cx="95" cy="26" r="2.1" /><circle cx="97" cy="89" r="1.6" /></g> : <g fill={season === 'autumn' ? '#e2803f' : '#f8c3d0'}><ellipse cx="85" cy="38" rx="3.7" ry="2.1" transform="rotate(-51 85 38)" /><ellipse cx="107" cy="94" rx="3.9" ry="2.2" transform="rotate(-43 107 94)" /><ellipse cx="9" cy="113" rx="3.5" ry="1.9" transform="rotate(19 9 113)" /><ellipse cx="37" cy="89" rx="3.1" ry="1.7" transform="rotate(19 37 89)" /><ellipse cx="26" cy="20" rx="3.4" ry="1.9" transform="rotate(-4 26 20)" /><ellipse cx="117" cy="37" rx="3.4" ry="1.9" transform="rotate(-44 117 37)" /><ellipse cx="55" cy="26" rx="3.7" ry="2.1" transform="rotate(-44 55 26)" /></g>}</pattern>
       </defs>
 
       <rect x="-1200" y="-900" width="2800" height="1130" fill={`url(#${id}wall)`} />
@@ -121,7 +136,10 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
         {dark ? <path transform={`translate(${orb.x} ${orb.y}) rotate(-35)`} d="M3,-12 A12.4,12.4 0 1 0 3,12 A15,15 0 0 1 3,-12Z" fill="#ffeeb8" /> : <circle cx={orb.x} cy={orb.y} r="13" fill={light === 'day' ? '#fff0a8' : '#ffd37a'} />}
         {grey && <rect x="50" y="34" width="100" height="112" fill={dark ? '#20234d' : '#8fa3b8'} opacity=".5" />}
         {grey && <g fill={dark ? '#4a4d84' : '#f1f4f7'} opacity=".9"><path className="room-cloud" d="M52,72 a10,10 0 0 1 14,-10 a14,14 0 0 1 26,2 a9,9 0 0 1 6,16 H56 a8,8 0 0 1 -4,-8Z" /><path className="room-cloud baby-late" d="M104,58 a8,8 0 0 1 11,-8 a11,11 0 0 1 20,2 a7,7 0 0 1 5,12 H108 a6,6 0 0 1 -4,-6Z" /></g>}
-        <path d="M40,134 Q70,108 100,128 Q130,110 160,132 V160 H40Z" fill={dark ? '#1c1e4c' : light === 'day' ? '#79b98b' : '#6b5c93'} />
+        <path d="M40,134 Q70,108 100,128 Q130,110 160,132 V160 H40Z" fill={inLight({ spring: '#8fca86', summer: '#79b98b', autumn: '#c9a35c', winter: '#eef3f8' }[season], light)} />
+        {/* One tree on the hill, keeping time */}
+        <g transform="translate(131 128)"><path d="M0,0 V-22 M0,-12 L-7,-20 M0,-14 L7,-22" stroke={inLight('#7a5238', light)} strokeWidth="3.4" strokeLinecap="round" />{season !== 'winter' && <g fill={inLight({ spring: '#f6b6c6', summer: '#5fa277', autumn: '#dc8038' }[season], light)}><circle cx="-7" cy="-24" r="8" /><circle cx="7" cy="-25" r="8" /><circle cx="0" cy="-32" r="8.500" /></g>}</g>
+        {(weather === 'snow' || (weather === 'clear' && (season === 'autumn' || season === 'spring'))) && <rect className="room-fall" x="40" y="-120" width="150" height="290" fill={`url(#${id}fall)`} />}
         {weather === 'rain' && <rect className="room-rain" x="40" y="-60" width="150" height="230" fill={`url(#${id}rain)`} />}
         {cat && (
           <g transform="translate(-18 0)" className={catLooking ? 'room-cat room-cat--looking' : 'room-cat'}>
@@ -135,6 +153,17 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
       <path d="M100,34 V146 M50,92 H150" stroke={c.frame} strokeWidth="5" />
       <path d="M34,20 Q62,70 36,158 H22 V20Z M166,20 Q138,70 164,158 H178 V20Z" fill={c.curtain} />
       <path d="M12,20 H188" stroke={c.frame} strokeWidth="6" strokeLinecap="round" />
+
+      {/* The windowsill, and what came home from the walks */}
+      {sill.length > 0 && <g><rect x="38" y="152" width="124" height="8" rx="3" fill={c.frame} />{sill.slice(0, 4).map((s, i) => <g key={s} transform={`translate(${56 + i * 29} 152) scale(.25)`}><rect x="-46" y="-9" width="92" height="9" rx="4" fill="#b9814f" /><g transform="translate(0 -8)"><SightArt id={s} /></g></g>)}</g>}
+
+      {room.hang !== 'none' && (
+        <g className="room-hang" style={{ transformOrigin: '189px -40px' }}><g transform="translate(189 0)">
+          {room.hang === 'stars' ? <><path d="M-16,-60 V34 M0,-60 V66 M16,-60 V20" stroke={c.frame} strokeWidth="1.6" /><path d="M-13,32 a10,10 0 1 0 5,16 a8.500,8.500 0 0 1 -5,-16Z" fill="#ffe08a" />{[[0, 72, 1], [16, 27, 0.8]].map(([x, y, k]) => <path key={x} transform={`translate(${x} ${y}) scale(${k})`} d="M0,-9 l3,6 6,1 -4.500,4.500 1,6.500 -5.500,-3 -5.500,3 1,-6.500 -4.500,-4.500 6,-1Z" fill="#fff6e6" />)}</>
+            : room.hang === 'balloon' ? <><path d="M0,-60 V22" stroke={c.frame} strokeWidth="1.6" /><path d="M0,20 c21,0 23,28 5,42 h-10 c-18,-14 -16,-42 5,-42Z" fill="#d9634b" /><path d="M0,20 c9,0 10,28 3,42 h-6 c-7,-14 -6,-42 3,-42Z" fill="#f7c255" /><path d="M-5,62 l1,8 M5,62 l-1,8" stroke={c.frame} strokeWidth="1.4" /><rect x="-6" y="70" width="12" height="9" rx="2" fill="#8b5a3c" /></>
+              : <><path d="M-13,-60 V30 M4,-60 V58 M17,-60 V14" stroke={c.frame} strokeWidth="1.6" />{([[-13, 36, '#7db7e8'], [4, 64, '#ee8fa5'], [17, 20, '#f7c255']] as const).map(([x, y, f]) => <g key={x} transform={`translate(${x} ${y})`}><path d="M-13,0 Q-4,-8 6,-2 L12,-6 L9,3 Q0,9 -13,0Z" fill={f} /><path d="M-3,0 l4,-12 l6,10Z" fill="#fff6e6" /></g>)}</>}
+        </g></g>
+      )}
 
       {/* A string of pictures: one for each first */}
       <path d="M196,44 Q294,78 396,40" stroke={c.frame} strokeWidth="2.5" fill="none" />
@@ -186,6 +215,7 @@ export const Nursery: React.FC<NurseryProps> = ({ look, mood, stage, cues, hour,
           <g stroke="#d49c66" strokeWidth="6" strokeLinecap="round">{[196, 224, 252, 280, 308, 336, 364, 392].map(y => <path key={y} d={`M95,${y} H104 M296,${y} H305`} />)}</g>
         </g>
       )}
+      {!held && sibling && siblingUp(hour) && <g transform={`translate(${inCot ? 36 : 38} 306) scale(.88)`}><ToddlerFigure look={sibling.look} waving={siblingWaving} /></g>}
       {!inCot && !held && stage !== 'newborn' && <g><circle cx="66" cy="352" r="17" fill="#ee8fa5" /><path d="M50,346 Q66,336 82,346" stroke="#fff6e6" strokeWidth="4" fill="none" /></g>}
       {!inCot && !held && stage !== 'newborn' && stage !== 'social_infant' && <g><rect x="312" y="338" width="30" height="30" rx="5" fill="#7db7e8" /><rect x="326" y="312" width="27" height="27" rx="5" fill="#f7c255" /></g>}
 

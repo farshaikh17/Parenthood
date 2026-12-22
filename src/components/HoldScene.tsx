@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { seasonAt, weatherAt } from '../scene/outside';
+import { roomOf } from '../scene/roomStyle';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Music } from 'lucide-react';
 import { Baby, BabyMood, BabyState } from '../types';
@@ -101,6 +103,7 @@ export const HoldScene: React.FC<Props> = ({ baby, babyState, simTime, carer, re
           onPointerCancel={() => { drag.current = null; }}
         >
           <Nursery
+            season={seasonAt(simTime)} room={roomOf(baby)} weather={weatherAt(simTime)}
             className="absolute inset-0 w-full h-full pointer-events-none" look={appearanceOf(baby)} mood={settled ? babyState.mood : calmer(babyState.mood, calm)}
             stage={getDevelopmentalStage(getDevelopmentalAgeDays(baby))} cues={readCues(babyState, simTime)} hour={21} moment="cuddle" carer={carer} handRocked centred
           />

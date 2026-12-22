@@ -15,6 +15,7 @@ interface SettingsScreenProps {
   onUpdateSettings: (newSettings: Partial<SimulationSettings>) => void;
   /** The baby's name, once there is one. */
   babyName?: string;
+  roomChoices?: React.ReactNode;
   onResetSimulation: (keepBook: boolean) => void;
   backupControls?: React.ReactNode;
 }
@@ -23,6 +24,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
   onUpdateSettings,
   babyName,
+  roomChoices,
   onResetSimulation,
   backupControls,
 }) => {
@@ -32,6 +34,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   return (
     <div className={page}>
       <h2 className="sr-only">Settings</h2>
+      {roomChoices}
       <Section title="Measurement units">
         <Choices label="Measurement units" value={settings.unitSystem} onPick={unitSystem => onUpdateSettings({ unitSystem })} options={[{ key: 'imperial', label: 'Imperial', note: 'Pounds, inches, fl oz' }, { key: 'metric', label: 'Metric', note: 'Kilograms, cm, ml' }]} />
       </Section>

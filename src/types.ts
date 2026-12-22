@@ -105,6 +105,16 @@ export interface BabyAppearance {
   outfit: 'marigold' | 'sky' | 'leaf' | 'berry';
 }
 
+/** How the player has done up the room. Has no effect on the simulation. */
+export interface RoomStyle {
+  wall: 'mint' | 'sun' | 'rose' | 'sky';
+  rug: 'cream' | 'berry' | 'sea' | 'leaf';
+  hang: 'none' | 'stars' | 'balloon' | 'birds';
+}
+
+/** An older child: a baby the player looked after before. */
+export interface Sibling { name: string; look: BabyAppearance }
+
 /** What the family has done together, beyond feeds and nappies. Everything here is a choice the player made. */
 export interface LifeSoFar {
   /** Life moment id to the choice made. */
@@ -137,6 +147,8 @@ export interface Baby {
   developmentalAgeDays: number;
   personality?: BabyPersonality;
   appearance?: BabyAppearance;
+  room?: RoomStyle;
+  sibling?: Sibling;
   life?: LifeSoFar;
 }
 

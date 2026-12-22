@@ -167,6 +167,30 @@ export const TummyFigure: React.FC<{ look: BabyAppearance; stage: DevelopmentalS
   );
 };
 
+/** An older child of about two and a half. Stands on y=0, about 160 tall. */
+export const ToddlerFigure: React.FC<{ look: BabyAppearance; waving?: boolean }> = ({ look, waving = false }) => {
+  const skin = SKIN_TONES[look.skin], suit = OUTFITS[look.outfit];
+  return (
+    <g>
+      <ellipse cx="0" cy="0" rx="42" ry="9" fill={INK} opacity=".16" />
+      <path d="M-12,-34 V-8 M12,-34 V-8" stroke="#4d5a86" strokeWidth="19" strokeLinecap="round" />
+      <path d="M-24,0 q0,-13 13,-12 h9 v12Z M24,0 q0,-13 -13,-12 h-9 v12Z" fill="#d9634b" />
+      <g className="baby-breathe" style={{ transformOrigin: '0px -30px' }}>
+        <path d="M-22,-74 Q-36,-58 -33,-40" stroke={skin.base} strokeWidth="13" strokeLinecap="round" fill="none" /><path d="M-22,-74 Q-31,-64 -33,-54" stroke={suit.base} strokeWidth="16" strokeLinecap="round" fill="none" />
+        {waving
+          ? <g className="baby-wave" style={{ transformOrigin: '22px -74px' }}><path d="M22,-74 Q44,-78 50,-104" stroke={skin.base} strokeWidth="13" strokeLinecap="round" fill="none" /><path d="M22,-74 Q34,-75 41,-83" stroke={suit.base} strokeWidth="16" strokeLinecap="round" fill="none" /></g>
+          : <><path d="M22,-74 Q36,-58 33,-40" stroke={skin.base} strokeWidth="13" strokeLinecap="round" fill="none" /><path d="M22,-74 Q31,-64 33,-54" stroke={suit.base} strokeWidth="16" strokeLinecap="round" fill="none" /></>}
+        <path d="M-22,-82 H22 Q29,-60 25,-30 Q0,-22 -25,-30 Q-29,-60 -22,-82Z" fill={suit.base} />
+        <path d="M-16,-60 H16 V-36 Q25,-34 25,-30 Q0,-22 -25,-30 Q-25,-34 -16,-36Z M-15,-82 V-58 M15,-82 V-58" fill="#4d5a86" stroke="#4d5a86" strokeWidth="6" strokeLinejoin="round" />
+        <g transform="translate(0 -78) scale(.8)"><Head skin={skin} hair={HAIR_COLOURS[look.hairColour].fill} look={look} mood="playful" cues={NO_CUES} asleep={false} crying={false} fussy={false} happy drowsy={false} older feeding={false} still={false} teeth={4} face={waving ? null : 'smile'} />
+          {/* Two years of hair */}
+          {look.hair !== 'curls' && <path d="M-52,-40 Q-60,-98 0,-101 Q60,-98 52,-40 Q48,-62 34,-74 Q4,-66 -20,-80 Q-46,-70 -52,-40Z" fill={HAIR_COLOURS[look.hairColour].fill} />}
+        </g>
+      </g>
+    </g>
+  );
+};
+
 /** Two at the bottom come first, usually. */
 const Teeth: React.FC<{ n: number }> = ({ n }) => <g fill="#fffdf6"><rect x={n === 1 ? -2.5 : -5} y="-9.5" width="4.8" height="4.6" rx="1.4" />{n > 1 && <><rect x="0.4" y="-9.5" width="4.8" height="4.6" rx="1.4" /><rect x="-5" y="-18.2" width="4.8" height="4.6" rx="1.4" /><rect x="0.4" y="-18.2" width="4.8" height="4.6" rx="1.4" /></>}</g>;
 

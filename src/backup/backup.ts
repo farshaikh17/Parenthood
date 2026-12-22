@@ -48,6 +48,10 @@ const profile = shape({
   householdType: oneOf('single', 'two_parent'), primaryParentName: str(), onboardingCompleted: x => x === true,
   activeParentId: id, createdAt: timestamp,
 }, { partnerName: str() });
+const look = shape({
+  skin: oneOf('porcelain', 'sand', 'honey', 'chestnut', 'cocoa'), hair: oneOf('fuzz', 'tuft', 'curls', 'fringe'),
+  hairColour: oneOf('black', 'brown', 'copper', 'fair'), outfit: oneOf('marigold', 'sky', 'leaf', 'berry'),
+});
 const baby = shape({
   id, name: str(), sex: oneOf('girl', 'boy', 'surprise'),
   birthWeightGrams: positive, birthLengthCm: positive, currentWeightGrams: positive, currentLengthCm: positive,
@@ -57,9 +61,8 @@ const baby = shape({
   seed: num(0, 0xffffffff), soothability: num(0, 2), hungerTolerance: num(0, 2), sleepCycleFactor: num(0, 2),
   sensitivity: num(0, 1), sociability: num(0, 1), cryIntensity: oneOf('gentle', 'moderate', 'loud', 'piercing'),
   settleInCotSkill: percent, heldToSleepHabit: percent,
-}), appearance: shape({
-  skin: oneOf('porcelain', 'sand', 'honey', 'chestnut', 'cocoa'), hair: oneOf('fuzz', 'tuft', 'curls', 'fringe'),
-  hairColour: oneOf('black', 'brown', 'copper', 'fair'), outfit: oneOf('marigold', 'sky', 'leaf', 'berry'),
+}), appearance: look, sibling: shape({ name: str(200), look }), room: shape({
+  wall: oneOf('mint', 'sun', 'rose', 'sky'), rug: oneOf('cream', 'berry', 'sea', 'leaf'), hang: oneOf('none', 'stars', 'balloon', 'birds'),
 }), life: shape({
   moments: map(str(64), 128), foods: map(num(0, 1e6), 64), seen: array(str(64), 128), outings: num(0, 1e6), games: map(num(0, 1e6), 32),
 }, { lastMomentAt: timestamp, firstOutingDay: day }) });

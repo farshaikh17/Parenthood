@@ -186,6 +186,10 @@ button, [role="button"] { touch-action: manipulation; }
 @keyframes note { from { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-34px); opacity: 0; } }
 .room-cloud { animation: drift 14s ease-in-out infinite; }
 .room-rain { animation: rainfall .5s linear infinite; }
+@keyframes drift-down { from { transform: translate(0, 0); } to { transform: translate(0, 120px); } }
+@keyframes drift-down-out { from { transform: translate(0, 0); } to { transform: translate(0, 340px); } }
+.out-fall { animation: drift-down-out 14s linear infinite; }
+.room-fall { animation: drift-down 10s linear infinite; }
 .room-tail { animation: tail 4s ease-in-out infinite; }
 .room-cat-eyes { animation: slow-blink 7s linear infinite; }
 .room-cat--looking .room-cat-eyes { animation-duration: 2s; }

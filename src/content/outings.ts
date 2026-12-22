@@ -38,3 +38,10 @@ export const PLACES: Place[] = [
   ] },
 ];
 export const ALL_SIGHTS = PLACES.flatMap(p => p.sights);
+
+/** See all five things somewhere, and a small wooden one comes home with you. */
+export const SOUVENIRS: Record<Place['id'], { id: string; label: string }> = {
+  block: { id: 'fox', label: 'a wooden fox' }, park: { id: 'duck', label: 'a wooden duck' }, town: { id: 'bus', label: 'a wooden bus' }, sea: { id: 'lighthouse', label: 'a wooden lighthouse' },
+};
+export const finished = (p: Place, seen: string[]) => p.sights.every(s => seen.includes(s.id));
+export const souvenirs = (seen: string[]) => PLACES.filter(p => finished(p, seen)).map(p => SOUVENIRS[p.id].id);
