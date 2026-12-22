@@ -136,7 +136,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           label: 'Inconsolable / Overstimulated',
           color: 'bg-red-950 text-red-200 border-red-700 animate-pulse',
           avatarEmoji: '😫',
-          desc: 'Beyond settling easily. Slow down, hold them, and work through the basics.'
+          desc: 'Beyond settling easily. Work through the basics slowly. If it is getting too much, put them down safely and take a breather: that is part of caring too.'
         };
       default:
         return {
@@ -149,6 +149,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   };
 
   const moodInfo = getMoodVisual();
+  // Cards with block layout inside act as buttons: reachable by Tab, activated by Enter or Space
+  const pressable = (onActivate: () => void, label: string) => ({
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: onActivate,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onActivate(); }
+    },
+  });
+  const toNeeds = () => onNavigate('needs_status');
   const babyDescription = describeBaby(baby, babyState, stage);
   const preferred = userProfile.householdType === 'two_parent' ? preferredCaregiver(babyState, parents) : null;
 
@@ -179,7 +190,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
       {/* Urgent / Active Event Alert Banner (if any) */}
       {activeUnresolvedEvent && (
-        <div className="p-3.5 rounded-2xl bg-rose-950/80 border border-rose-800 text-rose-100 space-y-2 shadow-lg animate-in slide-in-from-top-2 duration-300">
+        <div role="alert" className="p-3.5 rounded-2xl bg-rose-950/80 border border-rose-800 text-rose-100 space-y-2 shadow-lg">
           <div className="flex items-start justify-between">
             <div className="flex items-center space-x-2">
               <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 animate-bounce" />
@@ -218,21 +229,21 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       <div className="grid items-start grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* Main Baby Hero Card */}
       <div className="p-5 rounded-3xl bg-gradient-to-b from-stone-800/70 to-stone-900/90 border border-stone-700/60 shadow-xl space-y-4 relative overflow-hidden">
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-xl font-bold text-stone-100 tracking-tight">{baby.name}</h2>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-700 text-stone-300 font-mono">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 className="text-xl font-bold text-stone-100 tracking-tight [overflow-wrap:anywhere] min-w-0">{baby.name}</h2>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-700 text-stone-300 font-mono whitespace-nowrap">
                 {formatDevelopmentalAge(ageDays)}
               </span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${
                 stage === 'infant_4_6mo' 
                   ? 'bg-orange-950/80 text-orange-300 border border-orange-800/60'
                   : stage === 'social_infant'
                   ? 'bg-teal-950/80 text-teal-300 border border-teal-800/60'
                   : 'bg-indigo-950/80 text-indigo-300 border border-indigo-800/60'
               }`}>
-                {stage === 'infant_4_6mo' ? '4-6M Infant' : stage === 'social_infant' ? 'Social Infant' : 'Newborn'}
+                {stage === 'infant_4_6mo' ? '4–6 months' : stage === 'social_infant' ? '2–4 months' : 'Newborn'}
               </span>
             </div>
             <p className="text-xs text-stone-400 mt-0.5">
@@ -241,9 +252,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
 
           {/* Wellbeing Quick Score */}
-          <div 
-            onClick={() => onNavigate('needs_status')}
-            className="cursor-pointer text-right px-2.5 py-1 rounded-2xl bg-stone-950/60 border border-stone-800 hover:border-stone-700 transition-colors"
+          <div
+            {...pressable(toNeeds, `Wellbeing ${scoreReport.babyWellbeingScore}%. Open needs`)}
+            className="shrink-0 cursor-pointer text-right px-2.5 py-1 rounded-2xl bg-stone-950/60 border border-stone-800 hover:border-stone-700 transition-colors"
           >
             <span className="text-[10px] text-stone-400 block">Wellbeing</span>
             <span className="text-sm font-bold text-teal-300 font-mono">{scoreReport.babyWellbeingScore}%</span>
@@ -252,24 +263,29 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
         {/* Animated Baby State Representation */}
         <div className="parenthood-baby-mood py-3 flex flex-col items-center justify-center text-center space-y-2">
-          <div 
-            onClick={() => {
+          <div
+            {...pressable(() => {
               if (babyState.mood === 'playful' || babyState.mood === 'quiet_alert') {
                 soundFx.playBabyCoo();
               } else {
                 soundFx.playHeartbeat();
               }
-            }}
+            }, `${baby.name}, ${moodInfo.label}. Play a gentle sound`)}
             className="parenthood-baby-avatar w-24 h-24 shrink-0 rounded-full bg-stone-800/80 border-2 border-stone-700 flex items-center justify-center text-5xl shadow-inner cursor-pointer hover:scale-105 transition-transform"
             title="Tap baby for gentle sound interaction"
           >
-            {moodInfo.avatarEmoji}
+            <span aria-hidden="true">{moodInfo.avatarEmoji}</span>
           </div>
 
           <div className="space-y-1">
-            <span className={`inline-block text-xs px-3 py-1 rounded-full border font-semibold ${moodInfo.color}`}>
-              {moodInfo.label}
+            <span role="status" className={`inline-block text-xs px-3 py-1 rounded-full border font-semibold ${moodInfo.color}`}>
+              <span className="sr-only">{baby.name} is now: </span>{moodInfo.label}
             </span>
+            {babyState.mood === 'inconsolable' && (
+              <p className="text-[11px] text-amber-200 max-w-xs leading-snug border border-amber-800/60 bg-amber-950/50 rounded-xl px-3 py-2">
+                Real parents: if crying gets too much, put the baby down safely on their back and step away for a few minutes. Never shake a baby.
+              </p>
+            )}
             <p className="text-[11px] text-stone-400 max-w-xs leading-tight">
               {babyDescription}
             </p>
@@ -285,8 +301,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-stone-800/60">
           
           {/* Hunger Meter */}
-          <div 
-            onClick={() => onNavigate('needs_status')}
+          <div
+            {...pressable(toNeeds, `Hunger ${Math.round(babyState.hunger)}%. Open needs`)}
             className="p-2.5 rounded-2xl bg-stone-950/50 border border-stone-800/80 space-y-1.5 cursor-pointer hover:border-amber-800/50 transition-colors"
           >
             <div className="flex justify-between items-center text-xs">
@@ -310,8 +326,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
 
           {/* Sleepiness / Wake Window */}
-          <div 
-            onClick={() => onNavigate('needs_status')}
+          <div
+            {...pressable(toNeeds, `Sleepiness ${Math.round(babyState.sleepiness)}%. Open needs`)}
             className="p-2.5 rounded-2xl bg-stone-950/50 border border-stone-800/80 space-y-1.5 cursor-pointer hover:border-indigo-800/50 transition-colors"
           >
             <div className="flex justify-between items-center text-xs">
@@ -335,8 +351,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
 
           {/* Comfort Level */}
-          <div 
-            onClick={() => onNavigate('needs_status')}
+          <div
+            {...pressable(toNeeds, `Comfort ${Math.round(babyState.comfort)}%. Open needs`)}
             className="p-2.5 rounded-2xl bg-stone-950/50 border border-stone-800/80 space-y-1.5 cursor-pointer hover:border-rose-800/50 transition-colors"
           >
             <div className="flex justify-between items-center text-xs">
@@ -348,7 +364,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             </div>
             <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
               <div 
-                className="h-full bg-rose-500 transition-all duration-300"
+                className={`h-full transition-all duration-300 ${
+                  babyState.comfort > 60 ? 'bg-emerald-500' : babyState.comfort > 30 ? 'bg-amber-500' : 'bg-rose-500'
+                }`}
                 style={{ width: `${babyState.comfort}%` }}
               />
             </div>
@@ -358,8 +376,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
 
           {/* Diaper Hygiene */}
-          <div 
-            onClick={() => onNavigate('needs_status')}
+          <div
+            {...pressable(toNeeds, `Nappy ${babyState.diaperType}. Open needs`)}
             className="p-2.5 rounded-2xl bg-stone-950/50 border border-stone-800/80 space-y-1.5 cursor-pointer hover:border-teal-800/50 transition-colors"
           >
             <div className="flex justify-between items-center text-xs">
@@ -489,8 +507,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       </div>
 
       {/* Parent Fatigue & State Preview Card */}
-      <div 
-        onClick={() => onNavigate('parent_status')}
+      <div
+        {...pressable(() => onNavigate('parent_status'), `${activeParent.name}: open caregiver details`)}
         className="p-3.5 rounded-2xl bg-stone-800/40 border border-stone-700/50 flex items-center justify-between cursor-pointer hover:bg-stone-800/60 transition-colors"
       >
         <div className="flex items-center space-x-3">
@@ -499,7 +517,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </div>
           <div className="text-xs">
             <p className="font-semibold text-stone-200">
-              {activeParent.name}'s Stress: <span className="text-teal-300">{Math.round(activeParent.stressLevel)}%</span> • Sleep Debt: <span className="text-amber-300">{activeParent.sleepDebtHours}h</span>
+              {activeParent.name}'s Stress: <span className="text-teal-300">{Math.round(activeParent.stressLevel)}%</span> • Sleep Debt: <span className="text-amber-300">{activeParent.sleepDebtHours.toFixed(1)}h</span>
             </p>
             <p className="text-[10px] text-stone-400">
               Confidence: {Math.round(activeParent.confidence)}% • Energy: {Math.round(activeParent.energy)}%

@@ -44,9 +44,10 @@ export const NightAlert: React.FC<NightAlertProps> = ({ babyName, atMs, cryInten
     if (!soundEnabled) return;
     const intensity = cryIntensity === 'piercing' ? 1 : cryIntensity === 'loud' ? 0.85 : cryIntensity === 'moderate' ? 0.65 : 0.45;
     soundFx.playCry(intensity, 4);
-    const id = setInterval(() => soundFx.playCry(Math.min(1, intensity + seconds / 120), 4), 5000);
+    // The cry grows louder the longer it goes unanswered (tracked here, not via render state, to avoid a stale value)
+    const startedAt = Date.now();
+    const id = setInterval(() => soundFx.playCry(Math.min(1, intensity + (Date.now() - startedAt) / 120_000), 4), 5000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soundEnabled, cryIntensity]);
 
   const time = new Date(atMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

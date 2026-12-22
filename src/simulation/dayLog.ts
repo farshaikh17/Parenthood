@@ -100,8 +100,10 @@ export function accumulateTickAcrossDays(
 /** Called once per caregiving action (user or autopilot). */
 export function accumulateAction(logs: DayLog[], dayNumber: number, record: CareActionRecord): DayLog[] {
   const log = { ...getDayLog(logs, dayNumber) };
-  if (record.actionType === 'feed' || record.actionType === 'feed_solids') log.feeds += 1;
-  if (record.actionType === 'change_diaper') log.diaperChanges += 1;
+  // A refused feed or a check of a clean nappy is an interaction, not a feed or a change
+  const happened = record.effectiveness !== 'ineffective';
+  if (happened && (record.actionType === 'feed' || record.actionType === 'feed_solids')) log.feeds += 1;
+  if (happened && record.actionType === 'change_diaper') log.diaperChanges += 1;
   if (record.source === 'autopilot') log.autopilotActions += 1;
   else log.userActions += 1;
   return upsert(logs, log);

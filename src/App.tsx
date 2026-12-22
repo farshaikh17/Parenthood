@@ -103,10 +103,28 @@ function getInitialDataWithCatchup() {
   };
 }
 
+/** How often background tick changes are written when the player does nothing. */
+const TICK_SAVE_INTERVAL_MS = 15_000;
+
+const SCREEN_TITLES: Partial<Record<AppScreen, string>> = {
+  onboarding: 'Getting started',
+  parent_profile: 'Caregivers',
+  difficulty_select: 'Choose your journey',
+  create_baby: 'Meet your baby',
+  needs_status: 'Baby needs',
+  parent_status: 'Caregivers',
+  event_history: 'Timeline',
+  journal: 'Journal',
+  settings: 'Settings',
+  journey_report: 'Journey report',
+};
+
 export default function App() {
   // Load local persistent storage data with continuity catch-up
   const [initialData] = useState(getInitialDataWithCatchup);
   const restoredRawRef = useRef(initialData.restoredRaw);
+  const mainRef = useRef<HTMLElement>(null);
+  const firstScreenRef = useRef(true);
   const restoredUnreadable = useRef(Boolean(initialData.restoreWarning));
   const [saveWarning, setSaveWarning] = useState(initialData.restoreWarning);
 
@@ -125,6 +143,20 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(
     initialData.baby ? 'dashboard' : 'welcome'
   );
+
+  // Each screen gets its own document title, and keyboard / screen-reader focus moves to the new screen's heading
+  useEffect(() => {
+    document.title = currentScreen === 'dashboard' || currentScreen === 'welcome'
+      ? 'Parenthood | A Free Baby-Care Simulator'
+      : `${SCREEN_TITLES[currentScreen] ?? 'Parenthood'} | Parenthood`;
+    if (firstScreenRef.current) { firstScreenRef.current = false; return; }
+    const headings: HTMLElement[] = mainRef.current ? Array.from(mainRef.current.querySelectorAll<HTMLElement>('h1, h2')) : [];
+    const heading = headings.find(h => h.offsetParent !== null);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }, [currentScreen]);
 
   // Action Modal state
   const [activeActionModal, setActiveActionModal] = useState<string | null>(null);
@@ -150,37 +182,70 @@ export default function App() {
 
   // Commit one complete playable journey before removing any old keys. Loading can
   // still read the previous format when this first write is denied or interrupted.
+  // Writes happen at once for anything the player did (actions, events, notes, settings),
+  // but the every-second tick drift is batched: at most every TICK_SAVE_INTERVAL_MS, plus when
+  // the page is hidden or closed. Anything lost to a crash is re-simulated by away catch-up on reload.
+  const saveNowRef = useRef<() => void>(() => {});
+  const lastSaveAtRef = useRef(0);
+  const lastSaveKeyRef = useRef<unknown[]>([]);
   useEffect(() => {
-    if (restoredUnreadable.current || !baby || !babyState || !userProfile?.onboardingCompleted) return;
-    const save: AppSavedData = {
-      userProfile,
-      baby,
-      babyState,
-      parents,
-      settings,
-      actionRecords,
-      events,
-      journalEntries,
-      milestones,
-      dayLogs,
-    };
-    try {
-      const previous = restoredRawRef.current;
-      if (localStorage.getItem(RESTORE_KEY) !== previous) {
-        setSaveWarning('The saved simulation changed in another tab. Reload to continue from that save.');
-        return;
-      }
-      restoredRawRef.current = writeRestoredSave(localStorage, previous, save);
-      if (previous === null) {
-        // Each removal is safe after the commit; if cleanup is interrupted the
-        // one-key snapshot remains authoritative. Reset removes either format.
-        try { resetAppStorage(); } catch { /* Keep the committed snapshot. */ }
-      }
-      setSaveWarning('');
-    } catch {
-      setSaveWarning('The browser could not save recent changes. Keep this tab open and download a backup from Settings.');
+    if (restoredUnreadable.current || !baby || !babyState || !userProfile?.onboardingCompleted) {
+      saveNowRef.current = () => {};
+      return;
     }
+    const writeSave = () => {
+      const save: AppSavedData = {
+        userProfile,
+        baby,
+        babyState,
+        parents,
+        settings,
+        actionRecords,
+        events,
+        journalEntries,
+        milestones,
+        dayLogs,
+      };
+      try {
+        const previous = restoredRawRef.current;
+        if (localStorage.getItem(RESTORE_KEY) !== previous) {
+          setSaveWarning('The saved simulation changed in another tab. Reload to continue from that save.');
+          return;
+        }
+        restoredRawRef.current = writeRestoredSave(localStorage, previous, save);
+        if (previous === null) {
+          // Each removal is safe after the commit; if cleanup is interrupted the
+          // one-key snapshot remains authoritative. Reset removes either format.
+          try { resetAppStorage(); } catch { /* Keep the committed snapshot. */ }
+        }
+        setSaveWarning('');
+      } catch {
+        setSaveWarning('The browser could not save recent changes. Keep this tab open and download a backup from Settings.');
+      }
+      lastSaveAtRef.current = Date.now();
+    };
+    saveNowRef.current = writeSave;
+    const { simulatedTimeMs: _t, lastRealTimestampMs: _r, ...playerSettings } = settings;
+    const saveKey: unknown[] = [
+      userProfile, actionRecords, events, journalEntries,
+      milestones.filter(m => m.unlocked).length, JSON.stringify(playerSettings), baby.name,
+    ];
+    const playerChange = saveKey.some((v, i) => v !== lastSaveKeyRef.current[i]);
+    lastSaveKeyRef.current = saveKey;
+    if (playerChange || Date.now() - lastSaveAtRef.current >= TICK_SAVE_INTERVAL_MS) writeSave();
   }, [userProfile, baby, babyState, parents, settings, actionRecords, events, journalEntries, milestones, dayLogs]);
+
+  // Flush the latest state when the page is hidden or closed
+  useEffect(() => {
+    const flush = () => saveNowRef.current();
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Main Simulation Loop Timer (Runs every 1 second)
   useEffect(() => {
@@ -351,6 +416,9 @@ export default function App() {
   };
 
   const handleBabyCreation = (newBaby: Baby) => {
+    // Ask the browser to keep this site's storage (helps on iOS Safari, which can clear unused sites' data).
+    // Requested here, on a user action, because some browsers show a prompt. Failure changes nothing.
+    navigator.storage?.persist?.().catch(() => {});
     const initialBabyState: BabyState = {
       hunger: 35,
       sleepiness: 25,
@@ -509,7 +577,7 @@ export default function App() {
           title={
             currentScreen === 'dashboard' ? 'Parenthood' :
             currentScreen === 'needs_status' ? 'Baby Needs' :
-            currentScreen === 'parent_status' ? 'Parent State' :
+            currentScreen === 'parent_status' ? 'Caregivers' :
             currentScreen === 'event_history' ? 'Timeline' :
             currentScreen === 'journal' ? 'Baby Journal' : 'Settings'
           }
@@ -522,7 +590,7 @@ export default function App() {
       )}
 
       {/* Screen Router */}
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <main ref={mainRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {currentScreen === 'welcome' && (
           <div className="flex-1 flex flex-col overflow-y-auto">
             <WelcomeScreen onStart={() => setCurrentScreen('onboarding')} />
@@ -700,9 +768,13 @@ export default function App() {
         />
       )}
 
+      {/* Screen-reader announcement of each action's result (the visual toast below disappears after a few seconds) */}
+      <div role="status" aria-live="polite" className="sr-only">{feedback?.text ?? ''}</div>
+
       {/* Action feedback toast */}
       {feedback && (
         <div
+          aria-hidden="true"
           onClick={() => setFeedback(null)}
           className={`absolute left-3 right-3 bottom-24 lg:bottom-12 lg:left-auto lg:max-w-sm z-40 p-3 rounded-2xl border text-xs leading-relaxed shadow-xl cursor-pointer animate-in fade-in slide-in-from-bottom-2 duration-200 ${
             feedback.tone === 'good' ? 'bg-teal-950/95 border-teal-700 text-teal-100'

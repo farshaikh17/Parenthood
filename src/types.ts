@@ -134,6 +134,7 @@ export interface BabyState {
   diaperType: 'clean' | 'wet' | 'dirty' | 'both';
   gasDiscomfort: number; // 0 = comfortable, 100 = painful gas/colic
   comfort: number; // 0 = distressed/isolated, 100 = blissful/secure
+  comfortModifier?: number; // fading effect of recent soothing (+) or an unsettled spell (-), about -40 to +40
   energy: number; // 0 = lethargic, 100 = hyper-alert
   
   // States

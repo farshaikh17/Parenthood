@@ -28,3 +28,6 @@ The React/TypeScript UI calls deterministic simulation rules. Recorded actions d
 journals and reports. The project was built with AI assistance; AI is not part of the running app.
 
 [Product scope and release criteria](RELEASE-CRITERIA.md).
+
+## License
+Apache License 2.0. See [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).

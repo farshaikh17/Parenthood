@@ -79,6 +79,7 @@ export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, 
             <label htmlFor="baby-name" className="text-xs font-semibold text-stone-300 block mb-1">Baby's Name</label>
             <input
               id="baby-name"
+              maxLength={40}
               type="text"
               required
               pattern={'.*\\S.*'}

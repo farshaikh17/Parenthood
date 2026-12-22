@@ -67,7 +67,7 @@ const state = shape({
   lastFedTimestamp: timestamp, lastDiaperTimestamp: timestamp, lastBurpedTimestamp: timestamp,
   lastSootherTimestamp: timestamp, lastTummyTimeTimestamp: timestamp, cryingMinutesContinuous: num(),
 }, {
-  solidFoodHunger: percent, lastSolidsTimestamp: timestamp, healthUntil: timestamp, illnessEpisodes: num(),
+  solidFoodHunger: percent, comfortModifier: num(-40, 40), lastSolidsTimestamp: timestamp, healthUntil: timestamp, illnessEpisodes: num(),
   growthSpurtUntil: timestamp, lastGrowthSpurtAgeDays: day, postVaccineUntil: timestamp,
   lastVaccinationAgeDays: day, lastEveningFussDay: day,
   caregiverEffectiveness: x => record(x) && Object.keys(x).length <= 2 &&

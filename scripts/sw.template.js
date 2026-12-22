@@ -31,11 +31,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const path = url.pathname.slice(scope.pathname.length);
-  if (path.startsWith('api/')) return;
   const rootNavigation = request.mode === 'navigate' && (path === '' || path === 'index.html');
   if (!rootNavigation && !known.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(current);
-    return (await cache.match(rootNavigation ? shell : request)) || fetch(request);
+    // ignoreVary: a host that adds `Vary: Origin` must not make cached assets miss offline
+    return (await cache.match(rootNavigation ? shell : request, { ignoreVary: true })) || fetch(request);
   })());
 });

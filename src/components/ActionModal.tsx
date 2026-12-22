@@ -20,7 +20,7 @@ import {
   Utensils
 } from 'lucide-react';
 import { Baby, BabyState, Parent, UnitSystem, UserProfile } from '../types';
-import { feedSliderConfig, formatVolume } from '../utils/units';
+import { feedSliderConfig, feedSliderValue, formatVolume } from '../utils/units';
 import { SELF_CARE_NOTE } from '../content/copy';
 import { EducationalCard } from './EducationalCard';
 
@@ -49,7 +49,9 @@ export const ActionModal: React.FC<ActionModalProps> = ({
   onConfirmAction,
 }) => {
   const slider = feedSliderConfig(unitSystem);
-  const [feedAmount, setFeedAmount] = useState<number>(slider.default);
+  // Stored in ml so a change of units mid-game can't turn 3 fl oz into 3 ml
+  const [feedAmountMl, setFeedAmountMl] = useState<number>(() => slider.toMl(slider.default));
+  const feedAmount = feedSliderValue(feedAmountMl, unitSystem);
   const [feedMethod, setFeedMethod] = useState<'bottle' | 'nursing'>('bottle');
   const [solidFoodType, setSolidFoodType] = useState<string>('Sweet Potato Puree');
   const [isPerforming, setIsPerforming] = useState<boolean>(false);
@@ -136,7 +138,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                       : 'bg-stone-800/60 border-stone-700 text-stone-300'
                   }`}
                 >
-                  🍼 Bottle (Formula/Milk)
+                  🍼 Bottle (formula or expressed milk)
                 </button>
                 <button
                   type="button"
@@ -166,7 +168,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
                 max={slider.max}
                 step={slider.step}
                 value={feedAmount}
-                onChange={(e) => setFeedAmount(parseFloat(e.target.value))}
+                onChange={(e) => setFeedAmountMl(slider.toMl(parseFloat(e.target.value)))}
                 className="w-full accent-amber-500 bg-stone-800 rounded-lg cursor-pointer h-2"
               />
               <div className="flex justify-between text-[10px] text-stone-400 mt-1">
@@ -198,9 +200,9 @@ export const ActionModal: React.FC<ActionModalProps> = ({
             <div className="flex items-center space-x-3 p-3 rounded-2xl bg-orange-950/40 border border-orange-800/40 text-orange-200">
               <Utensils className="w-5 h-5 text-orange-400 shrink-0" />
               <div className="text-xs">
-                <p className="font-medium text-orange-100">Introducing Solid Foods (4-6 Months)</p>
+                <p className="font-medium text-orange-100">First tastes of solid food (around 6 months)</p>
                 <p className="text-stone-400 mt-0.5">
-                  Small tastes alongside milk feeds. In the simulation this is available from the 4–6 month stage.
+                  Small tastes alongside milk feeds. In the simulation this opens at about six months. When to start with a real baby is a question for your health visitor or doctor.
                 </p>
               </div>
             </div>
@@ -289,7 +291,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({
           <div className="space-y-4">
             <div className="p-3 rounded-2xl bg-stone-800/60 border border-stone-700/60 text-xs">
               <div className="flex justify-between items-center mb-1">
-                <span className="font-semibold text-stone-200">Diaper Status</span>
+                <span className="font-semibold text-stone-200">Nappy status</span>
                 <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] uppercase font-bold ${
                   babyState.diaperType === 'clean' 
                     ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' 
@@ -309,11 +311,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({
               className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-medium text-sm transition-all flex items-center justify-center space-x-2 shadow-lg shadow-emerald-950/40"
             >
               {isPerforming ? (
-                <span>Wiping & Changing Diaper... ({progress}%)</span>
+                <span>Changing nappy... ({progress}%)</span>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Change into Fresh Diaper</span>
+                  <span>Change into a clean nappy</span>
                 </>
               )}
             </button>

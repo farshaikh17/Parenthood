@@ -109,7 +109,7 @@ describe('M1 — day log', () => {
     logs = accumulateTick(logs, 3, createMockState(), createMockState({ mood: 'active_crying' }), 10, createMockParents(), []);
     const rec = SimulationEngine.applyAction('feed', createMockBaby(), createMockState({ hunger: 70 }), createMockParents(), 'parent_1', createMockSettings(), { amountMl: 90 }).record;
     logs = accumulateAction(logs, 3, rec);
-    const auto = SimulationEngine.applyAction('change_diaper', createMockBaby(), createMockState(), createMockParents(), 'parent_1', createMockSettings(), {}, { source: 'autopilot' }).record;
+    const auto = SimulationEngine.applyAction('change_diaper', createMockBaby(), createMockState({ diaperType: 'wet', diaperSoiled: 60 }), createMockParents(), 'parent_1', createMockSettings(), {}, { source: 'autopilot' }).record;
     logs = accumulateAction(logs, 3, auto);
     const day = getDayLog(logs, 3);
     expect(day.sleepMinutes).toBe(30);

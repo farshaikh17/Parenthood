@@ -27,6 +27,13 @@ interface EventHistoryScreenProps {
   onResolveEvent: (id: string) => void;
 }
 
+const ACTION_LABELS: Record<string, string> = {
+  feed: 'milk feed', feed_solids: 'solid food', burp: 'burp', change_diaper: 'nappy change', cuddle: 'cuddle',
+  rock: 'rocking', put_to_sleep: 'put down to sleep', tummy_time: 'tummy time', bathe: 'bath',
+  observe: 'looked at baby', parent_break: 'break',
+};
+const actionLabel = (type: string) => ACTION_LABELS[type] ?? type.replace(/_/g, ' ');
+
 export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
   events,
   actions,
@@ -66,7 +73,7 @@ export const EventHistoryScreen: React.FC<EventHistoryScreenProps> = ({
       timestamp: a.timestamp,
       itemType: 'action' as const,
       eventType: undefined,
-      title: a.source === 'autopilot' ? `While away: ${a.actionType.replace(/_/g, ' ')}` : `You: ${a.actionType.replace(/_/g, ' ')}`,
+      title: a.source === 'autopilot' ? `While away: ${actionLabel(a.actionType)}` : `You: ${actionLabel(a.actionType)}`,
       description: a.details,
       educationalNote: undefined,
       severity: 'info' as const,

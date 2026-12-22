@@ -56,16 +56,16 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
       {/* Top Parental Wellbeing Summary */}
       <div className="p-4 rounded-3xl bg-gradient-to-r from-stone-800/80 to-stone-900/90 border border-stone-700/60 shadow-lg flex items-center justify-between">
         <div>
-          <span className="text-[10px] uppercase font-bold text-teal-400 font-mono">Caregiver Wellbeing</span>
-          <h2 className="text-base font-bold text-stone-100 mt-0.5">Parent Endurance & Mental Health</h2>
+          <span className="text-[10px] uppercase font-bold text-teal-400 font-mono">Simulated caregivers</span>
+          <h2 className="text-base font-bold text-stone-100 mt-0.5">How your caregivers are holding up</h2>
           <p className="text-xs text-stone-400">
-            Household: <span className="text-teal-300 font-medium capitalize">{userProfile.householdType.replace('_', ' ')}</span>
+            Household: <span className="text-teal-300 font-medium capitalize">{userProfile.householdType === 'two_parent' ? 'Two caregivers' : 'Single caregiver'}</span>
           </p>
         </div>
 
         <div className="text-right">
           <div className="text-2xl font-bold text-teal-300 font-mono">{scoreReport.parentWellbeingScore}%</div>
-          <span className="text-[10px] text-stone-400">Parent Index</span>
+          <span className="text-[10px] text-stone-400">Overall (simulated)</span>
         </div>
       </div>
 
@@ -98,7 +98,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
                     )}
                   </div>
                   <p className="text-xs text-stone-400 capitalize">
-                    {p.role} • {p.workStatus.replace('_', ' ')}
+                    {p.workStatus.replace(/_/g, ' ')}
                   </p>
                 </div>
 
@@ -135,7 +135,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
                 <div className="p-2.5 rounded-xl bg-stone-900/80 border border-stone-800">
                   <div className="flex justify-between items-center text-stone-400 mb-1">
                     <span>Sleep Debt</span>
-                    <span className="font-mono font-bold text-amber-300">{p.sleepDebtHours} hrs</span>
+                    <span className="font-mono font-bold text-amber-300">{p.sleepDebtHours.toFixed(1)} hrs</span>
                   </div>
                   <div className="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden">
                     <div 
@@ -227,7 +227,7 @@ export const ParentStatusScreen: React.FC<ParentStatusScreenProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
               <HeartHandshake className="w-4 h-4 text-rose-400" />
-              <span className="text-xs font-bold text-stone-200">Relationship Harmony & Co-Parenting</span>
+              <span className="text-xs font-bold text-stone-200">Sharing the load (simulated)</span>
             </div>
             <span className="text-xs font-mono font-bold text-rose-300">{scoreReport.relationshipScore}%</span>
           </div>

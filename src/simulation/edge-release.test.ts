@@ -53,7 +53,8 @@ describe('care-day and attribution edge cases', () => {
       expect(result.record.source).toBe('user');
       expect(result.nextParents[(i + 1) % 2]).toEqual(parents[(i + 1) % 2]);
       ids.add(result.record.id);
-      state = result.nextState;
+      // Keep a real need each round: care the baby doesn't need isn't counted as a soothing attempt
+      state = { ...result.nextState, hunger: 90, gasDiscomfort: 60 };
       parents = result.nextParents;
     }
     expect(ids.size).toBe(20);

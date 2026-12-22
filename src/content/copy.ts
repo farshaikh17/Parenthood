@@ -11,8 +11,7 @@
  * status:
  *   'heuristic'  — describes what the SIMULATION does. Not a claim about real babies.
  *   'general'    — widely-known, low-risk general parenting information, written cautiously.
- *                  Still to be cross-checked against authoritative sources in M3.
- *   'reviewed'   — checked against the cited sources (none yet; M3 will populate `sources`).
+ *   'reviewed'   — checked against the sources cited in `sources`.
  *
  * Rules: no vital-sign numbers, no diagnostic language, no "evidence-based" / "science" labels,
  * no organisation is quoted unless it appears in `sources` with a URL.
@@ -59,9 +58,10 @@ export const SELF_CARE_NOTE: ContentItem = {
   title: 'When you have had enough',
   summary: 'Feeling you cannot take any more happens to a lot of parents.',
   body:
-    'Guidance for real parents: put the baby down in a safe cot, step away briefly, and ' +
-    'take a few minutes to calm down, then check on the baby. It is not shameful to ask for help. In the simulation, a break lowers your stress a little ' +
-    'and the baby waits safely.',
+    'Guidance for real parents: if crying is getting too much, put the baby down on their back in a safe cot and step away ' +
+    'for a few minutes to calm down, then go back. Never shake a baby: shaking can cause serious brain injury. ' +
+    'It is not shameful to ask someone for help. If a real baby\'s crying sounds different, will not stop, or you are worried, ' +
+    'contact a health professional. In the simulation, a break lowers your stress a little and the baby waits safely.',
   status: 'reviewed',
   sources: [SOURCES.nhsSoothing]
 };
@@ -272,12 +272,11 @@ export const EVENT_NOTES: Record<string, ContentItem> = {
   },
   sync: {
     id: 'sync',
-    title: 'Shared between phones',
-    summary: 'The baby lives on whichever phone acted last.',
+    title: 'From an earlier version',
+    summary: 'This entry came from a version of Parenthood that shared a baby between phones.',
     body:
-      'With a household code, both phones see the same baby. The phone that last cared for the baby runs the simulation; ' +
-      'the other one watches and updates every few seconds. When you act on the other phone, it takes over. Whatever was ' +
-      'saved most recently wins, and a note like this one is always left so nothing changes silently.',
+      'An earlier version of Parenthood could share one baby between two phones. That feature has been removed: ' +
+      'saves now stay in this browser, and you can move them with a backup file from Settings.',
     status: 'heuristic',
     sources: []
   }
