@@ -36,7 +36,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <Choices label="Difficulty" value={settings.difficulty} onPick={difficulty => onUpdateSettings({ difficulty })} options={[{ key: 'realistic', label: 'Realistic', note: 'Demanding but manageable' }, { key: 'hardcore', label: 'Hardcore', note: 'Harder nights, slower to settle' }]} />
       </Section>
 
-      <Toggle label="Sounds" note="Cries, coos and chimes." checked={settings.soundEffectsEnabled} onChange={soundEffectsEnabled => onUpdateSettings({ soundEffectsEnabled })} />
+      <Toggle label="Sounds" note="The baby, the room, the music box and care." checked={settings.soundEffectsEnabled} onChange={soundEffectsEnabled => onUpdateSettings({ soundEffectsEnabled })} />
       <Toggle id="away-care-toggle" label="Someone covers while the app is closed" checked={settings.awayAutopilotEnabled} onChange={awayAutopilotEnabled => onUpdateSettings({ awayAutopilotEnabled })}
         note="Your baby's day carries on when you're away. With this on, a simulated carer handles the basics, slowly, and leaves the last stretch to you. It's all in the Timeline. With it off, nobody does." />
       <Toggle id="night-alerts-toggle" label="Night alerts" checked={settings.nighttimeAlertsEnabled} onChange={nighttimeAlertsEnabled => onUpdateSettings({ nighttimeAlertsEnabled })}

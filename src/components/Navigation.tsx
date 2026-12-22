@@ -13,6 +13,8 @@ import {
   Settings, 
   Play, 
   Pause, 
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { AppScreen, SimulationSettings } from '../types';
 import { formatDevelopmentalAge } from '../simulation/clock';
@@ -45,7 +47,7 @@ export const TopAppBar: React.FC<{
 
   return (
     <header className="z-20 bg-stone-900 px-4 md:px-6 py-2.5 shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-40">
         <h1 className="text-2xl font-bold leading-tight text-stone-50 truncate">{title}</h1>
         {onHome && (
           <p className="text-sm text-stone-300">
@@ -56,7 +58,7 @@ export const TopAppBar: React.FC<{
 
       {/* Testing controls, only when switched on in Settings */}
       {settings.developerMode && (
-        <div className="flex items-center gap-1 bg-stone-950 p-1 rounded-full">
+        <div className="order-last sm:order-none flex items-center gap-1 bg-stone-950 p-1 rounded-full">
           <button
             onClick={() => onUpdateSettings({ isPaused: !settings.isPaused })}
             className={`grid place-items-center w-9 h-9 rounded-full ${settings.isPaused ? 'bg-lamp text-ink' : 'text-stone-300 hover:bg-stone-800'}`}
@@ -75,6 +77,9 @@ export const TopAppBar: React.FC<{
           })}
         </div>
       )}
+      <button type="button" onClick={() => onUpdateSettings({ soundEffectsEnabled: !settings.soundEffectsEnabled })} aria-pressed={settings.soundEffectsEnabled} aria-label="Sound" className="shrink-0 grid place-items-center w-11 h-11 -mr-1 rounded-full text-stone-300 hover:bg-stone-800">
+        {settings.soundEffectsEnabled ? <Volume2 className="w-6 h-6" /> : <VolumeX className="w-6 h-6" />}
+      </button>
       <button type="button" onClick={onOpenSettings} aria-label="Settings" className="lg:hidden shrink-0 grid place-items-center w-11 h-11 -mr-2 rounded-full text-stone-300 hover:bg-stone-800">
         <Settings className="w-6 h-6" />
       </button>

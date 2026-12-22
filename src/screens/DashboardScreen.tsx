@@ -3,14 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Baby, BabyMood, BabyState, DayLog, Milestone, Parent, SimulationEvent, SimulationSettings, UserProfile } from '../types';
 import { soundFx } from '../utils/audio';
 import { getDevelopmentalStage, SOLIDS_MIN_AGE_DAYS } from '../simulation/engine';
 import { getDevelopmentalAgeDays } from '../simulation/clock';
 import { describeBaby } from '../simulation/personality';
 import { nextLookIn } from '../simulation/lookIn';
-import { CareMoment, Nursery } from '../scene/Nursery';
+import { CareMoment, lampByDefault, Nursery } from '../scene/Nursery';
+import { RoomTouch } from '../scene/RoomTouch';
+import { answerTouch, Touch, TouchZone } from '../scene/touch';
+import { catAt, weatherAt } from '../scene/outside';
 import { cueSentences, readCues } from '../scene/cues';
 import { appearanceOf } from '../scene/appearance';
 import { collected, keepsakes } from '../scene/keepsakes';
@@ -25,6 +28,8 @@ interface DashboardScreenProps {
   recentEvents: SimulationEvent[];
   dayLogs: DayLog[];
   milestones: Milestone[];
+  /** Something else has the screen, so the room keeps quiet. */
+  covered: boolean;
   /** When the player last did something for the baby, or 0. */
   lastCareAt: number;
   moment: CareMoment | null;
@@ -53,7 +58,7 @@ const DOING: Record<CareMoment, (n: string) => string> = {
 const SHOWN_BY_THE_ROOM = ['hunger_cue', 'crying_spell', 'night_waking', 'sleep_regression', 'evening_fussiness'];
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({
-  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, lastCareAt, moment, result,
+  baby, babyState, parents, userProfile, settings, recentEvents, dayLogs, milestones, covered, lastCareAt, moment, result,
   onCare, onSwitchActiveParent, onResolveEvent, onNavigate,
 }) => {
   const activeParent = parents.find(p => p.id === userProfile.activeParentId) || parents[0];
@@ -86,6 +91,52 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     { kind: 'observe', label: 'Look' }, { kind: 'tummy_time', label: 'Tummy' }, { kind: 'bathe', label: 'Bath' }, { kind: 'parent_break', label: 'Break' },
     ...(ageDays >= SOLIDS_MIN_AGE_DAYS ? [{ kind: 'feed_solids', label: 'Solids' }] : []),
   ];
+  // What the player is touching, and what the baby makes of it
+  const [touch, setTouch] = useState<Touch | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [lampOn, setLampOn] = useState<boolean | null>(null);
+  const [catLooking, setCatLooking] = useState(false);
+  const song = useSyncExternalStore(soundFx.subscribe, soundFx.playing);
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const weather = weatherAt(settings.simulatedTimeMs), cat = catAt(settings.simulatedTimeMs);
+  const lit = lampOn ?? lampByDefault(hour);
+  useEffect(() => {
+    if (!touch) return;
+    const t = window.setTimeout(() => setTouch(null), 1900);
+    return () => window.clearTimeout(t);
+  }, [touch]);
+  useEffect(() => {
+    if (!answer) return;
+    const t = window.setTimeout(() => { setAnswer(null); setCatLooking(false); }, 6000);
+    return () => window.clearTimeout(t);
+  }, [answer]);
+  useEffect(() => { if (moment || result) { setAnswer(null); setTouch(null); } }, [moment, result]);
+
+  const handleTouch = (zone: TouchZone) => {
+    if (moment) return;
+    const a = answerTouch(zone, baby.name, babyState, stage);
+    setTouch({ zone, reaction: a.reaction, key: Date.now() });
+    setAnswer(a.text);
+    navigator.vibrate?.(a.reaction === 'kick' ? [12, 60, 12] : 12);
+    if (a.sound === 'coo') soundFx.playBabyCoo();
+    else if (a.sound === 'giggle') soundFx.playGiggle();
+    else if (a.sound === 'sigh') soundFx.playSigh();
+    else if (a.sound === 'grizzle') soundFx.playGrizzle();
+  };
+
+  // The room has its own quiet sound, and a crying baby can be heard in it
+  useEffect(() => {
+    soundFx.setAmbience(covered ? 'none' : weather === 'rain' ? 'rain' : hour < 5 || hour >= 21 ? 'night' : 'day');
+  }, [covered, weather, Math.floor(hour)]);
+  useEffect(() => () => { soundFx.setAmbience('none'); soundFx.stopLullaby(); soundFx.hush(); }, []);
+  const crying = !covered && !moment && (babyState.mood === 'active_crying' || babyState.mood === 'inconsolable');
+  useEffect(() => {
+    if (!crying) { soundFx.hush(); return; }
+    const cry = () => { if (document.visibilityState !== 'hidden') soundFx.playCry(babyState.mood === 'inconsolable' ? 0.7 : 0.45, 3.5); };
+    const first = window.setTimeout(cry, 900), id = window.setInterval(cry, 9000);
+    return () => { window.clearTimeout(first); window.clearInterval(id); };
+  }, [crying, babyState.mood]);
+
   const shelves = [things.slice(0, 5), things.slice(5)];
 
   return (
@@ -97,17 +148,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
         <Nursery
           className="absolute inset-0 w-full h-full"
           look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} moment={moment} pictures={pictures}
-          hour={now.getHours() + now.getMinutes() / 60}
+          hour={hour} touch={touch} lampOn={lampOn} weather={weather} cat={cat} catLooking={catLooking} musicBox={song !== null}
           carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
         />
-        <button
-          type="button"
-          onClick={() => (upset ? soundFx.playHeartbeat() : soundFx.playBabyCoo())}
-          aria-label={`${baby.name} is ${MOOD_WORDS[babyState.mood]}. ${signs} Play a gentle sound.`}
-          className="absolute left-1/2 -translate-x-1/2 bottom-[8%] h-[58%] aspect-[3/4] rounded-[45%] cursor-pointer"
-        />
-        {pictures.length > 0 && (
-          <button type="button" onClick={() => onNavigate('journal')} aria-label={`Pictures on the wall: ${pictures.length}. Open the book.`} className="absolute top-[4%] left-1/2 right-0 md:right-[15%] h-[22%] cursor-pointer" />
+        {!moment && (
+          <RoomTouch
+            name={baby.name} look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} touch={touch} carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
+            pictures={pictures.length} lampOn={lit} musicOn={song !== null} cat={cat}
+            onTouch={handleTouch}
+            onLamp={() => { setLampOn(!lit); soundFx.playClick(); }}
+            onMusic={() => (song ? soundFx.stopLullaby() : soundFx.startLullaby())}
+            onCat={() => { setCatLooking(true); setAnswer('The cat from next door. It blinks slowly and stays where it is.'); }}
+            onPictures={() => onNavigate('journal')}
+          />
         )}
       </div>
 
@@ -117,13 +170,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <p role="status" className="sr-only">{baby.name} is {MOOD_WORDS[babyState.mood]}.</p>
           {moment ? (
             <p className="font-story text-xl leading-snug text-lamp">{DOING[moment](baby.name)}</p>
+          ) : answer ? (
+            <p className="font-story text-xl leading-snug text-lamp" role="status">{answer}</p>
           ) : result ? (
             <p aria-hidden="true" className={`font-story text-lg leading-snug ${result.tone === 'bad' ? 'text-rose-200' : 'text-lamp'}`}>{result.text}</p>
           ) : (
             <>
               <p className="font-story text-xl leading-snug">{describeBaby(baby, babyState, stage)}</p>
               {signs && <p className="mt-1.5 text-base leading-snug text-stone-300">{signs}</p>}
-              {!hasCared && upset && <p className="mt-1.5 text-base leading-snug text-lamp">Watch {baby.name}, then try something from the shelf.</p>}
+              {!hasCared && upset && <p className="mt-1.5 text-base leading-snug text-lamp">Watch {baby.name}. Touch a cheek, a hand or the tummy to find out more, then try the shelf.</p>}
               {away && <p className="mt-1.5 text-base leading-snug text-stone-300"><strong className="text-stone-100">{away.title}:</strong> {away.description}</p>}
               {lookInText && hasCared && !away && (
                 <p className="mt-1.5 text-base leading-snug text-stone-300">

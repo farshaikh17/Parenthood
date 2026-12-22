@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 import { Baby, DayLog, JournalEntry, Milestone, SimulationEvent } from '../types';
 import { getDayLog, summarizeDay } from '../simulation/dayLog';
 import { formatDevelopmentalAge, getDevelopmentalAgeDays } from '../simulation/clock';
@@ -12,7 +13,11 @@ import { field, page, quietButton } from '../components/ui';
 import { KeepsakeDialog } from '../components/KeepsakeDialog';
 import { KeepsakeArt } from '../scene/KeepsakeArt';
 import { appearanceOf } from '../scene/appearance';
-import { collected, keepsakes } from '../scene/keepsakes';
+import { collected, keepsakes, type Keepsake } from '../scene/keepsakes';
+import { MemoryFilm } from '../components/MemoryFilm';
+import { saveImage, wallImage } from '../utils/pictureImage';
+import { CHAPTERS, chapterIndex, chapterNumber } from '../simulation/chapters';
+import { isPictureNote, pictureNote } from '../simulation/notes';
 
 interface JournalScreenProps {
   baby: Baby;
@@ -22,6 +27,7 @@ interface JournalScreenProps {
   dayLogs: DayLog[];
   simulatedTimeMs: number;
   onAddJournalEntry: (entry: JournalEntry) => void;
+  onPictureNote: (k: Keepsake & { day: number }, text: string) => void;
 }
 
 export const JournalScreen: React.FC<JournalScreenProps> = ({
@@ -31,7 +37,8 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
   recentEvents,
   dayLogs,
   simulatedTimeMs,
-  onAddJournalEntry
+  onAddJournalEntry,
+  onPictureNote,
 }) => {
   const [activeTab, setActiveTab] = useState<'pictures' | 'journal' | 'weeks'>('pictures');
   const weeks = buildWeekSummaries(dayLogs, recentEvents, milestones, baby);
@@ -72,7 +79,15 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
   const pictures = keepsakes(baby, dayLogs, milestones);
   const have = collected(pictures);
   const [openId, setOpenId] = useState<string | null>(null);
-  const opened = pictures.find(k => k.id === openId);
+  const opened = have.find(k => k.id === openId);
+  const [film, setFilm] = useState(false);
+  const [wallStatus, setWallStatus] = useState('');
+  const grid = useRef<HTMLUListElement>(null);
+  const saveWall = async () => {
+    const art = Array.from(grid.current?.querySelectorAll<SVGSVGElement>('button svg') ?? []);
+    setWallStatus(await saveImage(() => wallImage(have.map((k, i) => ({ svg: art[i], title: k.title })), baby.name, `${have.length} ${have.length === 1 ? 'first' : 'firsts'}, day ${ageDays + 1}`), 'parenthood-wall.png'));
+  };
+  const chapter = chapterIndex(devAgeDays);
 
   return (
     <div className={`${page} space-y-5`}>
@@ -80,7 +95,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
       <h2 className="sr-only">{baby.name}'s book</h2>
 
       <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-stone-950 text-base font-semibold" role="group" aria-label="Pages">
-        {([['pictures', 'Pictures'], ['journal', 'Diary'], ['weeks', 'Weeks']] as const).map(([tab, label]) => (
+        {([['pictures', 'Pictures'], ['journal', 'Diary'], ['weeks', 'Story']] as const).map(([tab, label]) => (
           <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)} className={`min-h-11 rounded-full ${activeTab === tab ? 'bg-lamp text-ink' : 'text-stone-300 hover:text-stone-50'}`}>{label}</button>
         ))}
       </div>
@@ -90,7 +105,14 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
           <p className="text-base text-stone-300">
             {have.length === 0 ? `The first time anything happens, a picture goes up on ${baby.name}'s wall and into this book.` : `${have.length} of ${pictures.length} firsts so far.`}
           </p>
-          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {have.length >= 3 && (
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => setFilm(true)} className="min-h-12 px-5 rounded-full bg-lamp hover:bg-lamp-deep text-ink text-base font-bold flex items-center gap-2"><Play className="w-5 h-5" />Play the film</button>
+              <button type="button" onClick={saveWall} className="min-h-12 px-5 rounded-full bg-stone-700 hover:bg-stone-600 text-base font-semibold">Save the whole wall</button>
+            </div>
+          )}
+          <p role="status" className="text-base text-stone-300 empty:hidden">{wallStatus}</p>
+          <ul ref={grid} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {[...have, ...pictures.filter(k => k.day === null)].map((k, i) => (
               <li key={k.id}>
                 {k.day !== null ? (
@@ -109,7 +131,8 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               </li>
             ))}
           </ul>
-          {opened && <KeepsakeDialog baby={baby} keepsake={opened} onClose={() => setOpenId(null)} />}
+          {opened && <KeepsakeDialog baby={baby} keepsake={opened} note={pictureNote(journalEntries, opened.id)} onNote={text => onPictureNote(opened, text)} onClose={() => setOpenId(null)} />}
+          {film && <MemoryFilm baby={baby} dayLogs={dayLogs} milestones={milestones} journalEntries={journalEntries} onClose={() => setFilm(false)} />}
         </div>
       )}
 
@@ -125,9 +148,9 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
           {journalEntries.map(entry => (
             <article key={entry.id} className="space-y-1.5 text-base leading-relaxed">
               <h3 className="text-lg font-bold">{entry.title.replace(' • ', ', ')}</h3>
-              <p className="text-stone-300">{entry.simDateString}</p>
+              <p className="text-stone-300">{isPictureNote(entry) ? `On the back of the picture, day ${entry.dayNumber + 1}` : entry.simDateString}</p>
               {entry.parentNotes && <p className="whitespace-pre-wrap [overflow-wrap:anywhere] font-story text-lg">{entry.parentNotes}</p>}
-              <p className="text-stone-200">{entry.reflection}</p>
+              {entry.reflection && <p className="text-stone-200">{entry.reflection}</p>}
               {entry.educationalInsight && <p className="text-stone-300">{entry.educationalInsight}</p>}
             </article>
           ))}
@@ -137,6 +160,18 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
       {/* Week summaries, computed from the day log only */}
       {activeTab === 'weeks' && (
         <div className="space-y-7">
+          <ol className="space-y-1" aria-label="Chapters">
+            {CHAPTERS.map((c, i) => (
+              <li key={c.title} aria-current={i === chapter ? 'step' : undefined} className={`rounded-lg px-4 ${i === chapter ? 'bg-stone-800 py-4' : 'py-2'}`}>
+                <h3 className={`font-bold leading-tight ${i === chapter ? 'text-2xl' : 'text-lg'} ${i > chapter ? 'text-stone-400' : ''}`}><span className="sr-only">{chapterNumber(i)}: </span>{c.title}</h3>
+                <p className={i > chapter ? 'text-stone-400' : 'text-stone-300'}>{c.age}{i < chapter ? ', behind you' : ''}</p>
+                {i === chapter && <>
+                  <p className="mt-2 text-base leading-relaxed">{c.text}</p>
+                  <div className="mt-3 h-2 rounded-full bg-stone-950 overflow-hidden" aria-hidden="true"><div className="h-full bg-lamp" style={{ width: `${Math.max(3, Math.min(100, ((devAgeDays - c.from) / (c.until - c.from)) * 100))}%` }} /></div>
+                </>}
+              </li>
+            ))}
+          </ol>
           {weeks.length === 0 && <p className="text-base text-stone-300">The first week's summary appears after the first day.</p>}
           {weeks.slice().reverse().map(w => (
             <section key={w.weekIndex} className="space-y-2">

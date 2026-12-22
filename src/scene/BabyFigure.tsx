@@ -7,6 +7,7 @@ import React from 'react';
 import { BabyAppearance, BabyMood, DevelopmentalStage } from '../types';
 import { HAIR_COLOURS, OUTFITS, SKIN_TONES } from './appearance';
 import { Cues } from './cues';
+import { Touch } from './touch';
 
 const NO_CUES: Cues = { rooting: false, lipSmacking: false, kneesUp: false, heavyNappy: false, rubbingEyes: false, snuffly: false };
 const INK = '#3a2436';
@@ -20,13 +21,17 @@ interface BabyFigureProps {
   still?: boolean;
   /** Wrapped in a blanket in someone's arms: head and chest only. */
   bundled?: boolean;
+  /** The player's last touch, while the baby is still answering it. */
+  touch?: Touch | null;
 }
+
+export const sizeAt = (stage: DevelopmentalStage) => (stage === 'newborn' ? 0.88 : stage === 'social_infant' ? 0.95 : 1.01);
 
 /**
  * The baby, lying on their back and seen from above. Origin is the chest.
  * Roughly 150 wide and 220 tall before scaling.
  */
-export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues = NO_CUES, feeding = false, still = false, bundled = false }) => {
+export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues = NO_CUES, feeding = false, still = false, bundled = false, touch = null }) => {
   const skin = SKIN_TONES[look.skin], hair = HAIR_COLOURS[look.hairColour].fill, suit = OUTFITS[look.outfit];
   const asleep = mood === 'sleeping_deep' || mood === 'sleeping_light';
   const crying = !feeding && (mood === 'active_crying' || mood === 'inconsolable');
@@ -34,7 +39,8 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
   const happy = mood === 'playful' && !feeding;
   const drowsy = mood === 'drowsy' || cues.rubbingEyes;
   const older = stage !== 'newborn';
-  const size = stage === 'newborn' ? 0.88 : stage === 'social_infant' ? 0.95 : 1.01;
+  const size = sizeAt(stage);
+  const touched = (zone: Touch['zone'], cls: string) => (touch?.zone === zone && !still ? cls : undefined);
   const a = (name: string) => (still ? undefined : name);
 
   const arm = (side: 1 | -1, d: string, hand: [number, number], cls?: string, overFace = false) => (
@@ -71,6 +77,7 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
 
   return (
     <g transform={`scale(${size})`}>
+      <g key={touch?.key} className={touch?.zone === 'tummy' ? 'touch-press' : touch?.zone === 'foot' && touch.reaction === 'kick' && happy ? 'touch-wriggle' : undefined} style={{ transformOrigin: '0px 40px' }}>
       <g className={a(asleep ? 'baby-breathe-slow' : crying ? 'baby-sob' : 'baby-breathe')} style={{ transformOrigin: '0px 60px' }}>
         {bundled ? (
           <path d="M-34,-8 Q0,-22 34,-8 Q58,34 40,104 Q0,132 -40,104 Q-58,34 -34,-8Z" fill={suit.base} />
@@ -85,7 +92,7 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
           </>
         ) : (
           <>
-            {leg(-1)}{leg(1)}
+            {leg(-1)}<g className={touched('foot', 'touch-kick')} style={{ transformOrigin: '15px 62px' }}>{leg(1)}</g>
             {/* Nappy: swells and sags when it's heavy */}
             <path d={cues.heavyNappy ? 'M-31,50 Q0,40 31,50 Q40,84 16,92 Q0,98 -16,92 Q-40,84 -31,50Z' : 'M-28,50 Q0,42 28,50 Q31,72 13,77 Q0,80 -13,77 Q-31,72 -28,50Z'} fill="#fffaf2" />
             {cues.heavyNappy && <path d="M-18,82 Q0,90 18,82" stroke="#d9c58e" strokeWidth="5" fill="none" strokeLinecap="round" opacity=".8" />}
@@ -97,13 +104,16 @@ export const BabyFigure: React.FC<BabyFigureProps> = ({ look, mood, stage, cues 
           </>
         )}
 
+        <g className={touched('cheek', touch?.reaction === 'turn' ? 'touch-turn' : 'touch-nuzzle')} style={{ transformOrigin: '0px -6px' }}>
         <g className={a(cues.rooting && !crying && !feeding ? 'baby-root' : asleep ? '' : crying ? 'baby-shake' : 'baby-look')} style={{ transformOrigin: '0px -6px' }}>
           <Head {...{ skin, hair, look, asleep, crying, fussy, happy, drowsy, older, mood, cues, feeding, still }} />
+        </g>
         </g>
 
         {bundled && <path d="M-46,14 Q-6,4 44,56 Q56,34 40,-4 Q0,18 -40,-4 Q-46,4 -46,14Z" fill={suit.shade} opacity=".5" />}
         {leftToMouth && !bundled && arm(-1, MOUTH, [-17, -15], 'baby-suck', true)}
         {rightToEye && !bundled && arm(1, flip(EYE), [27, -38], 'baby-rub', true)}
+      </g>
       </g>
     </g>
   );
@@ -161,9 +171,12 @@ const Head: React.FC<{
         <g className={still ? undefined : 'baby-blink'} style={{ transformOrigin: `0px ${eyeY}px` }}>
           {[-ex, ex].map(x => (
             <g key={x}>
-              <circle cx={x} cy={eyeY} r="7.6" fill={INK} />
-              <circle cx={x + 2.6} cy={eyeY - 2.8} r="2.5" fill="#fff" />
-              <circle cx={x - 2.4} cy={eyeY + 2.8} r="1.2" fill="#fff" opacity=".7" />
+              {/* The eyes drift after the player's finger: slowly in a newborn, quickly later on */}
+              <g className={still ? undefined : older ? 'baby-gaze' : 'baby-gaze baby-gaze--slow'}>
+                <circle cx={x} cy={eyeY} r="7.6" fill={INK} />
+                <circle cx={x + 2.6} cy={eyeY - 2.8} r="2.5" fill="#fff" />
+                <circle cx={x - 2.4} cy={eyeY + 2.8} r="1.2" fill="#fff" opacity=".7" />
+              </g>
               {drowsy && <path d={`M${x - 11},${eyeY + 1} V${eyeY - 11} H${x + 11} V${eyeY + 1}Z`} fill={skin.base} />}
               {drowsy && <path d={`M${x - 8},${eyeY + 1} H${x + 8}`} {...line} />}
             </g>
