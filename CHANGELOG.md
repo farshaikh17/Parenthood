@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.0
+
+### New
+- **Brothers and sisters.** When a new baby comes, someone from the shelf can be the older child. They stand about in the room by day, go to bed at eight, answer when you say hello, and have nine moments of their own. They're at the birthday and in the letter.
+- **Seasons.** Blossom, leaves and snow, outside the window and on walks, following the calendar. South of the equator they turn round. The app works this out from the device's time zone and sends nothing.
+- **Do up the room.** Four walls, four rugs and three things to hang from the ceiling, in Settings.
+- **Things on the windowsill.** See all five sights in a place and a small wooden one comes home with you.
+- **Thirty more moments,** five of them following from something you chose earlier. The middle months are much fuller.
+- The letter remembers more of the small things.
+
+### Changed
+- In winter most rain falls as snow.
+
 ## 2.0.0
 
 ### New

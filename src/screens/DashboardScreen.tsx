@@ -10,10 +10,13 @@ import { getDevelopmentalStage, SOLIDS_MIN_AGE_DAYS } from '../simulation/engine
 import { getDevelopmentalAgeDays } from '../simulation/clock';
 import { describeBaby } from '../simulation/personality';
 import { nextLookIn } from '../simulation/lookIn';
-import { CareMoment, lampByDefault, Nursery } from '../scene/Nursery';
+import { CareMoment, lampByDefault, Nursery, siblingUp } from '../scene/Nursery';
 import { RoomTouch } from '../scene/RoomTouch';
 import { answerTouch, Touch, TouchZone } from '../scene/touch';
-import { catAt, weatherAt } from '../scene/outside';
+import { catAt, seasonAt, weatherAt } from '../scene/outside';
+import { roomOf } from '../scene/roomStyle';
+import { souvenirs } from '../content/outings';
+import { siblingSays } from '../content/sibling';
 import { cueSentences, readCues } from '../scene/cues';
 import { appearanceOf } from '../scene/appearance';
 import { collected, keepsakes } from '../scene/keepsakes';
@@ -106,6 +109,9 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [answer, setAnswer] = useState<string | null>(null);
   const [lampOn, setLampOn] = useState<boolean | null>(null);
   const [catLooking, setCatLooking] = useState(false);
+  // Which thing the older child says next; 0 until they've been spoken to
+  const [hellos, setHellos] = useState(0);
+  const [waving, setWaving] = useState(false);
   const song = useSyncExternalStore(soundFx.subscribe, soundFx.playing);
   const hour = now.getHours() + now.getMinutes() / 60;
   const weather = weatherAt(settings.simulatedTimeMs), cat = catAt(settings.simulatedTimeMs);
@@ -117,7 +123,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   }, [touch]);
   useEffect(() => {
     if (!answer) return;
-    const t = window.setTimeout(() => { setAnswer(null); setCatLooking(false); }, 6000);
+    const t = window.setTimeout(() => { setAnswer(null); setCatLooking(false); setWaving(false); }, 6000);
     return () => window.clearTimeout(t);
   }, [answer]);
   useEffect(() => { if (moment || result) { setAnswer(null); setTouch(null); } }, [moment, result]);
@@ -126,6 +132,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
     if (moment) return;
     const a = answerTouch(zone, baby.name, babyState, stage);
     setTouch({ zone, reaction: a.reaction, key: Date.now() });
+    setWaving(false);
     setAnswer(a.text);
     navigator.vibrate?.(a.reaction === 'kick' ? [12, 60, 12] : 12);
     if (a.sound === 'coo') soundFx.playBabyCoo();
@@ -159,6 +166,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           className="absolute inset-0 w-full h-full"
           look={appearanceOf(baby)} mood={babyState.mood} stage={stage} cues={cues} moment={moment} pictures={pictures}
           hour={hour} touch={touch} lampOn={lampOn} weather={weather} cat={cat} catLooking={catLooking} musicBox={song !== null} toy={lifeOf(baby).moments.toy}
+          season={seasonAt(settings.simulatedTimeMs)} room={roomOf(baby)} sill={souvenirs(lifeOf(baby).seen)} sibling={baby.sibling} siblingWaving={waving}
           carer={Math.max(0, parents.findIndex(p => p.id === activeParent.id))}
         />
         {!moment && (
@@ -168,6 +176,8 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             onTouch={handleTouch}
             onLamp={() => { setLampOn(!lit); soundFx.playClick(); }}
             onMusic={() => (song ? soundFx.stopLullaby() : soundFx.startLullaby())}
+            sibling={baby.sibling && siblingUp(hour) ? baby.sibling.name : null}
+            onSibling={() => { setWaving(true); setAnswer(siblingSays(baby.sibling!.name, baby.name, ageDays, Math.floor(settings.simulatedTimeMs / 86_400_000) + hellos)); setHellos(n => n + 1); soundFx.playGiggle(); }}
             onCat={() => { setCatLooking(true); setAnswer('The cat from next door. It blinks slowly and stays where it is.'); }}
             onPictures={() => onNavigate('journal')}
           />

@@ -18,6 +18,8 @@ It is not medical advice or an assessment of anyone's fitness to parent.
 - Ten first foods, and a baby with opinions about them.
 - Twelve chapters, a film of your own pictures, a birthday and a letter.
 - A shelf that keeps the book of every baby you've looked after.
+- An older brother or sister, if you'd like: a baby from the shelf, now two and a half.
+- Seasons outside the window, and a room you can do up.
 - Thirty firsts and milestones, each a picture for the wall that can be saved as an image.
 - Seven hidden traits per baby, learned through care.
 - Care actions, away-care, an event timeline, and factual journals and reports.

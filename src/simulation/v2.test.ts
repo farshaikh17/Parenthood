@@ -70,8 +70,8 @@ describe('life moments', () => {
     }
   });
   it('one at a time, never twice, and only those that fit', () => {
-    let baby: Baby = createMockBaby({ developmentalAgeDays: 0 }), now = START, seen = 0;
-    const solo = parents.slice(0, 1);
+    let baby: Baby = createMockBaby({ developmentalAgeDays: 0 }), now = START;
+    const solo = parents.slice(0, 1), met = new Set<string>();
     for (let h = 0; h < 80 * 24; h += 6) {
       now += 6 * HOUR;
       baby = { ...baby, developmentalAgeDays: advanceDevelopmentalAge(baby.developmentalAgeDays, 6 * HOUR, DEFAULT_COMPRESSION_SCHEDULE) };
@@ -81,13 +81,15 @@ describe('life moments', () => {
       expect(lifeOf(baby).moments[m.id]).toBeUndefined();
       baby = liveMoment(baby, solo, solo[0].id, m, m.choices[0].id, now).baby;
       expect(nextMoment(baby, solo, now + HOUR)).toBeNull();
-      seen++;
+      met.add(m.id);
     }
-    // Nothing a single parent could meet is crowded out
-    expect(seen).toBe(MOMENTS.filter(m => m.home !== 'two' && m.id !== 'days').length);
+    // Nothing they could meet is crowded out, and there is plenty of it
+    const possible = MOMENTS.filter(m => m.home !== 'two' && !m.sibling && !m.follows?.choice).map(m => m.id);
+    expect(possible.filter(id => !met.has(id))).toEqual([]);
+    expect(met.size).toBeGreaterThanOrEqual(40);
   });
   it('later ones depend on what was chosen', () => {
-    const at = (work: string) => nextMoment(createMockBaby({ developmentalAgeDays: 300, life: { moments: { work, reach: 'all', toy: 'rabbit', lost: 'run', song: 'advert', hum: 'join' }, foods: {}, seen: [], outings: 0, games: {} } }), parents, START)?.id;
+    const at = (work: string) => nextMoment(createMockBaby({ developmentalAgeDays: 300, life: { moments: { work, reach: 'all', phrase: 'ring', toy: 'rabbit', lost: 'run', song: 'advert', hum: 'join' }, foods: {}, seen: [], outings: 0, games: {} } }), parents, START)?.id;
     expect(at('back')).toBe('nursery');
     expect(at('home')).toBe('days');
   });

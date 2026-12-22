@@ -4,17 +4,20 @@
  */
 
 import React, { useState } from 'react';
+import type { ShelfBook } from '../simulation/shelf';
 import { Baby, TemperamentType, UnitSystem } from '../types';
 import { TEMPERAMENTS } from '../simulation/initialData';
 import { inchesToCm, lbsOzToGrams } from '../utils/units';
 import { createPersonality } from '../simulation/personality';
-import { BabyFigure } from '../scene/BabyFigure';
+import { BabyFigure, ToddlerFigure } from '../scene/BabyFigure';
 import { HAIR_COLOUR_KEYS, HAIR_COLOURS, HAIR_STYLE_KEYS, HAIR_STYLES, OUTFIT_KEYS, OUTFITS, randomAppearance, SKIN_KEYS, SKIN_TONES } from '../scene/appearance';
 import { ArrowLeft } from 'lucide-react';
 import { Choices, field, primaryButton } from '../components/ui';
 
 interface CreateBabyScreenProps {
   unitSystem: UnitSystem;
+  /** Babies looked after before. One of them can be the big brother or sister. */
+  books: ShelfBook[];
   onComplete: (baby: Baby) => void;
   onUnitsChange: (units: UnitSystem) => void;
   onBack: () => void;
@@ -35,7 +38,7 @@ function Swatches<T extends string>({ label, options, value, onPick }: { label: 
   );
 }
 
-export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, onUnitsChange, onComplete, onBack }) => {
+export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ books, unitSystem, onUnitsChange, onComplete, onBack }) => {
   const metric = unitSystem === 'metric';
   const [name, setName] = useState<string>('');
   const [sex, setSex] = useState<Baby['sex']>('girl');
@@ -47,6 +50,8 @@ export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, 
   // Null means nobody has picked: it is drawn at random and never shown
   const [temperament, setTemperament] = useState<TemperamentType | null>(null);
   const [appearance, setAppearance] = useState(randomAppearance);
+  const [siblingId, setSiblingId] = useState('');
+  const sibling = books.find(b => b.id === siblingId);
   const [showMore, setShowMore] = useState(false);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -69,6 +74,7 @@ export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, 
       birthTimestamp: Date.now(),
       developmentalAgeDays: 0,
       appearance,
+      ...(sibling && { sibling: { name: sibling.name, look: sibling.look } }),
       personality: createPersonality(nature, Math.floor(Math.random() * 2 ** 31))
     };
 
@@ -96,6 +102,21 @@ export const CreateBabyScreen: React.FC<CreateBabyScreenProps> = ({ unitSystem, 
               <input id="baby-name" type="text" maxLength={40} required pattern={'.*\\S.*'} title="Enter a name, not only spaces." autoComplete="off" value={name} onChange={e => setName(e.target.value)} className={`${field} font-story text-xl`} />
             </div>
             <Choices label="Sex" value={sex} onPick={setSex} options={[{ key: 'girl', label: 'Girl' }, { key: 'boy', label: 'Boy' }, { key: 'surprise', label: 'Surprise' }]} />
+            {books.length > 0 && (
+              <div className="space-y-2">
+                <label htmlFor="sibling" className="block text-base font-semibold">Is there an older child at home?</label>
+                <select id="sibling" value={siblingId} onChange={e => setSiblingId(e.target.value)} className={field}>
+                  <option value="">No, just the baby</option>
+                  {books.map(b => <option key={b.id} value={b.id}>{b.name}, who is on the shelf</option>)}
+                </select>
+                {sibling && (
+                  <div className="flex items-center gap-4 rounded-2xl bg-stone-800 px-4 py-3">
+                    <svg viewBox="-62 -170 124 178" className="h-28 shrink-0" aria-hidden="true"><ToddlerFigure look={sibling.look} waving /></svg>
+                    <p className="text-base leading-relaxed text-stone-200 [overflow-wrap:anywhere]">{sibling.name} is two and a half now, and has a great deal to say about this.</p>
+                  </div>
+                )}
+              </div>
+            )}
             <Swatches label="Skin" options={SKIN_KEYS.map(k => ({ key: k, label: SKIN_TONES[k].label, colour: SKIN_TONES[k].base }))} value={appearance.skin} onPick={skin => setAppearance(a => ({ ...a, skin }))} />
             <div role="group" aria-label="Hair">
               <p className="mb-2 text-base font-semibold" aria-hidden="true">Hair</p>

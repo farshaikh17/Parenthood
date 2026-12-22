@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { seasonAt } from '../scene/outside';
 import { Nursery } from '../scene/Nursery';
 import { randomAppearance } from '../scene/appearance';
 
@@ -17,7 +18,7 @@ export const WelcomeScreen: React.FC<{ onStart: () => void; children?: React.Rea
   return (
     <div className="flex flex-col flex-1 text-stone-100">
       <div className="relative h-[max(17rem,48dvh)] overflow-hidden">
-        <Nursery className="absolute inset-0 w-full h-full" look={look} mood={awake ? 'quiet_alert' : 'sleeping_deep'} stage="newborn" cues={CALM} hour={hour} />
+        <Nursery className="absolute inset-0 w-full h-full" look={look} mood={awake ? 'quiet_alert' : 'sleeping_deep'} stage="newborn" cues={CALM} hour={hour} season={seasonAt(Date.now())} />
         <button type="button" onClick={() => setAwake(v => !v)} aria-label={awake ? 'A baby, awake. Let them sleep.' : 'A sleeping baby. Wake them.'} className="absolute left-1/2 -translate-x-1/2 bottom-[4%] h-[56%] aspect-[3/4] rounded-[3rem] cursor-pointer" />
       </div>
       <div className="w-full max-w-xl mx-auto px-6 pt-6 pb-4 space-y-4">

@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { Baby } from '../types';
 import { appearanceOf } from '../scene/appearance';
-import { BabyFigure } from '../scene/BabyFigure';
+import { BabyFigure, ToddlerFigure } from '../scene/BabyFigure';
 import { soundFx } from '../utils/audio';
 import { FullScene } from './FullScene';
 import { Letter } from './Letter';
@@ -26,7 +26,8 @@ export const Birthday: React.FC<{ baby: Baby; letter: string[]; from: string; on
             {lit && <circle r="210" cy="70" fill="#ffd98a" opacity=".22" />}
             <path d="M-420,-176 Q0,-96 420,-176" stroke="#fff6e6" strokeWidth="3" fill="none" />
             {Array.from({ length: 13 }, (_, i) => { const x = -360 + i * 60, y = -176 + 80 * (1 - (x / 420) ** 2) * 0.5 - 2; return <path key={i} d={`M${x - 14},${y} h28 l-14,26Z`} fill={['#f7c255', '#ee8fa5', '#7db7e8', '#84c597'][i % 4]} />; })}
-            <g transform="translate(0 10) scale(1.35)"><BabyFigure look={appearanceOf(baby)} mood={lit ? 'quiet_alert' : 'playful'} stage="mover" pose="sit" /><g transform="translate(0 -96) rotate(8)"><path d="M-22,6 L2,-46 L24,6Z" fill="#7db7e8" /><path d="M-15,-9 L17,-9 M-8,-24 L10,-24" stroke="#fff6e6" strokeWidth="5" /><circle cx="2" cy="-48" r="7" fill="#f7c255" /></g></g>
+            {baby.sibling && <g transform="translate(-138 178) scale(1.35)"><ToddlerFigure look={baby.sibling.look} waving={!lit} /></g>}
+            <g transform={`translate(${baby.sibling ? 34 : 0} 10) scale(1.35)`}><BabyFigure look={appearanceOf(baby)} mood={lit ? 'quiet_alert' : 'playful'} stage="mover" pose="sit" /><g transform="translate(0 -96) rotate(8)"><path d="M-22,6 L2,-46 L24,6Z" fill="#7db7e8" /><path d="M-15,-9 L17,-9 M-8,-24 L10,-24" stroke="#fff6e6" strokeWidth="5" /><circle cx="2" cy="-48" r="7" fill="#f7c255" /></g></g>
             <g transform="translate(0 178)">
               <rect x="-1500" y="-6" width="3000" height="900" fill="#c98a5a" /><ellipse cy="-4" rx="92" ry="13" fill="#fffdf6" />
               <rect x="-66" y="-66" width="132" height="62" rx="11" fill="#fff1d8" /><path d="M-66,-50 q16.500,22 33,0 q16.500,22 33,0 q16.500,22 33,0 q16.500,22 33,0 v-8 q0,-12 -12,-12 h-108 q-12,0 -12,12Z" fill="#8d3042" />

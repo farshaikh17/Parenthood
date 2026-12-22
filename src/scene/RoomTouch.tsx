@@ -27,6 +27,8 @@ interface Props {
   onTouch: (zone: TouchZone) => void;
   onLamp: () => void;
   onMusic: () => void;
+  sibling?: string | null;
+  onSibling: () => void;
   onCat: () => void;
   onPictures: () => void;
 }
@@ -40,7 +42,7 @@ const Spot: React.FC<{ label: string; pressed?: boolean; onPress: () => void; ch
 );
 
 /** Everything in the room that answers when you touch it. Sits exactly on top of the drawing. */
-export const RoomTouch: React.FC<Props> = ({ name, look, mood, stage, cues, touch, carer, pictures, lampOn, musicOn, cat, onTouch, onLamp, onMusic, onCat, onPictures }) => {
+export const RoomTouch: React.FC<Props> = ({ name, look, mood, stage, cues, touch, carer, pictures, lampOn, musicOn, cat, onTouch, onLamp, onMusic, onCat, onPictures, sibling, onSibling }) => {
   const asleep = isAsleep(mood), pose = asleep ? 'lie' : poseFor(stage, mood), place = babyPlace(asleep, pose), size = place.scale * sizeAt(stage);
   const hand = handPosition(mood, cues), skin = SKIN_TONES[look.skin], sleeve = JUMPERS[carer] ?? JUMPERS[0];
   // Where the grown-up's fingertip lands for each part
@@ -50,6 +52,7 @@ export const RoomTouch: React.FC<Props> = ({ name, look, mood, stage, cues, touc
       <Spot label={lampOn ? 'Turn the lamp off' : 'Turn the lamp on'} onPress={onLamp}><rect x="318" y="112" width="68" height="108" rx="14" /></Spot>
       <Spot label={musicOn ? 'Stop the music box' : 'Wind up the music box'} onPress={onMusic}><rect x="208" y="92" width="86" height="76" rx="12" /></Spot>
       {cat && <Spot label="A cat at the window" onPress={onCat}><rect x="46" y="86" width="72" height="62" rx="16" /></Spot>}
+      {sibling && <Spot label={`Say hello to ${sibling}`} onPress={onSibling}><rect x="4" y="162" width="72" height="146" rx="24" /></Spot>}
       {pictures > 0 && <Spot label={`Pictures on the wall: ${pictures}. Open the book.`} onPress={onPictures}><rect x="204" y="34" width="190" height="56" rx="10" /></Spot>}
       <g transform={`translate(${place.x} ${place.y}) scale(${size})`}>
         <Spot label={TOUCH_LABELS.cheek(name)} onPress={() => onTouch('cheek')}><circle cx="0" cy="-46" r="52" /></Spot>
